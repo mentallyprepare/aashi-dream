@@ -55,8 +55,8 @@ if (appPassword) {
     const [scheme, encoded] = header.split(" ");
     if (scheme === "Basic" && encoded) {
       const decoded = Buffer.from(encoded, "base64").toString("utf8");
-      const password = decoded.slice(decoded.indexOf(":") + 1);
-      const expected = Buffer.from(appPassword);
+      const password = decoded.slice(decoded.indexOf(":") + 1).trim();
+      const expected = Buffer.from(appPassword.trim());
       const given = Buffer.from(password);
       if (given.length === expected.length && timingSafeEqual(given, expected)) return next();
     }
