@@ -144,7 +144,7 @@ const cycleTasks = [
     priority: "p2",
     dueDate: `${prepYear}-05-31`,
     notes:
-      "Backup route. Find 4-6 behavioural science, consumer psychology, UX or business analytics masters with a February/January start (Australia Semester 1, UK January starts, Netherlands February, Singapore/Canada January). Confirm each course page lists a spring intake and note its international deadline.",
+      "Backup route. A starter list of six January/February 2028 courses is in the Forms checklist (Leiden, Twente, Melbourne, UEA, Goldsmiths, Heriot-Watt). Trim it to 3-4, check entry requirements, and add Melbourne's closing date. Earliest deadline: Twente, 15 Sep 2027.",
   },
   {
     title: `Decide September vs February ${TARGET_INTAKE_YEAR} intake`,
