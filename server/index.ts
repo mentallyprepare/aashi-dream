@@ -1,6 +1,7 @@
 import "dotenv/config";
 import cors from "cors";
 import express from "express";
+import { timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,6 +44,25 @@ const clientDistPath = path.resolve(__dirname, "../dist");
 
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
+
+// Optional password gate for hosted deployments. Set APP_PASSWORD to require HTTP Basic auth
+// (any username); /health stays open for the platform's health check.
+const appPassword = process.env.APP_PASSWORD;
+if (appPassword) {
+  app.use((request, response, next) => {
+    if (request.path === "/health") return next();
+    const header = request.headers.authorization || "";
+    const [scheme, encoded] = header.split(" ");
+    if (scheme === "Basic" && encoded) {
+      const decoded = Buffer.from(encoded, "base64").toString("utf8");
+      const password = decoded.slice(decoded.indexOf(":") + 1);
+      const expected = Buffer.from(appPassword);
+      const given = Buffer.from(password);
+      if (given.length === expected.length && timingSafeEqual(given, expected)) return next();
+    }
+    response.set("WWW-Authenticate", 'Basic realm="Aashi Dreams"').status(401).send("Password required");
+  });
+}
 
 app.get("/health", (_request, response) => {
   response.json({ ok: true, app: "Aashi Dreams", time: nowIso(), today: todayInIst(), timezone: "Asia/Kolkata", displayTime: istDateTimeLabel() });
