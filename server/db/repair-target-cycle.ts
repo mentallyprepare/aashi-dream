@@ -5,6 +5,7 @@ import { applications, lorContacts, profile, researchPapers, scholarships, tasks
 import { nowIso, todayInIst } from "../lib/time.js";
 import {
   CYCLE_START,
+  INTAKE_OPTIONS,
   TARGET_CYCLE_LABEL,
   TARGET_INTAKE_LABEL,
   TARGET_INTAKE_YEAR,
@@ -28,6 +29,8 @@ if (profileRow) {
       research: {
         ...research,
         target_intake: TARGET_INTAKE_LABEL,
+        backup_intake: INTAKE_OPTIONS.find((option) => option.role === "backup")?.label ?? null,
+        intake_options: INTAKE_OPTIONS,
         application_cycle: TARGET_CYCLE_LABEL,
         applications_open: CYCLE_START.slice(0, 7),
         target_submission: submission && submission >= today.slice(0, 7) ? submission : `${prepYear}-03`,
@@ -134,6 +137,22 @@ const cycleTasks = [
     priority: "p1",
     dueDate: `${prepYear}-07-31`,
     notes: "Chevening and Commonwealth forms open around August-September and close in October. Arrive with essays at final-draft stage.",
+  },
+  {
+    title: `Shortlist February ${TARGET_INTAKE_YEAR} start programmes`,
+    category: "universities",
+    priority: "p2",
+    dueDate: `${prepYear}-05-31`,
+    notes:
+      "Backup route. Find 4-6 behavioural science, consumer psychology, UX or business analytics masters with a February/January start (Australia Semester 1, UK January starts, Netherlands February, Singapore/Canada January). Confirm each course page lists a spring intake and note its international deadline.",
+  },
+  {
+    title: `Decide September vs February ${TARGET_INTAKE_YEAR} intake`,
+    category: "applications",
+    priority: "p1",
+    dueDate: `${prepYear}-06-30`,
+    notes:
+      "Compare course fit, scholarship access (Chevening/Commonwealth only fit September) and gap-year plans. February deadlines start around September, so SOP, references and test scores must be final by August if you go for February.",
   },
 ];
 

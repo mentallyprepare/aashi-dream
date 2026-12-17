@@ -57,3 +57,54 @@ export function relabelCycleText(text: string, years: number) {
     .replace(/\b(Fall|Autumn|September|Spring) (20\d{2})\b/g, (_m, season: string, year: string) => `${season} ${Number(year) + years}`)
     .replace(/\b(20\d{2}) (cohort|entry)\b/g, (_m, year: string, word: string) => `${Number(year) + years} ${word}`);
 }
+
+export type IntakeOption = {
+  key: string;
+  label: string;
+  role: "primary" | "backup";
+  starts: string;
+  applyWindow: string;
+  regions: string[];
+  pros: string[];
+  cons: string[];
+};
+
+/**
+ * Intakes Anushka is considering. September is the main plan; February is the earlier backup route.
+ * Regional timings are typical patterns, not verified course dates: confirm each course page.
+ */
+export const INTAKE_OPTIONS: IntakeOption[] = [
+  {
+    key: "sep",
+    label: TARGET_INTAKE_LABEL,
+    role: "primary",
+    starts: `${TARGET_INTAKE_YEAR}-09`,
+    applyWindow: `Sep ${TARGET_INTAKE_YEAR - 1} - spring ${TARGET_INTAKE_YEAR} (scholarships from Oct ${TARGET_INTAKE_YEAR - 1})`,
+    regions: ["UK (LSE, UCL, Warwick, Bath)", "USA (CMU, Penn, NYU)", "Netherlands (Erasmus)", "Europe"],
+    pros: [
+      "All current top-choice behavioural science courses start in September",
+      "Chevening, Commonwealth and most university scholarships are built around this intake",
+      "About 15 months after graduating for a gap-year job and a stronger SOP",
+    ],
+    cons: ["Later start: one more year before the degree", "Gap year needs a real plan or it weakens the story"],
+  },
+  {
+    key: "feb",
+    label: `February ${TARGET_INTAKE_YEAR}`,
+    role: "backup",
+    starts: `${TARGET_INTAKE_YEAR}-02`,
+    applyWindow: `Jun - Nov ${TARGET_INTAKE_YEAR - 1}; many international deadlines fall Sep - Oct ${TARGET_INTAKE_YEAR - 1}`,
+    regions: [
+      "Australia (Semester 1, late Feb / early Mar)",
+      "UK January-start MScs (mostly marketing, business analytics, psychology conversion)",
+      "Netherlands February / Germany April summer-semester starts",
+      "Singapore and Canada January starts",
+    ],
+    pros: ["Starts seven months earlier", "Shorter gap after graduation", "Same July-August 2027 test window still works"],
+    cons: [
+      "Few behavioural science MScs start in February; check each course offers a spring intake",
+      "Chevening and Commonwealth fund autumn starts, so funding is mostly university-level",
+      "SOP, references and test scores must be ready by August 2027",
+    ],
+  },
+];

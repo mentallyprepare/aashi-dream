@@ -246,6 +246,6 @@ Anushka is a final-year BSc Psychology (Honours + Research) student at Christ Un
 - Runs a startup called "Mentally Prepare" (anonymous 21-day journaling app for college students)
 - Was an HPAIR Harvard Conference delegate, HP Dreams Unlocked Top 40 finalist
 - Targeting MSc programs in Behavioral Science, Consumer Psychology, HCI, UX, Product Psychology
-- Target intake: **September 2028** (2028/29 cycle; applications Sep 2027 – spring 2028). Gap year after graduating mid-2027
+- Target intake: **September 2028** (2028/29 cycle; applications Sep 2027 – spring 2028), with **February 2028** as a backup route (Australia Semester 1, UK January starts, NL/DE spring, Singapore/Canada January; deadlines ~Sep–Nov 2027). Options live in `INTAKE_OPTIONS` in `server/lib/cycle.ts`. Gap year after graduating mid-2027
 - Planning IELTS + GRE in July–August 2027 (IELTS target 7.5, GRE 320+)
 - Target countries: USA, UK, Europe, Canada, Australia, Singapore

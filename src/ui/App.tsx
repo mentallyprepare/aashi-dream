@@ -3472,6 +3472,7 @@ function ProfilePage() {
   const grePlan = asRecord(testPlan.gre);
   const researchPlan = asRecord(row.research);
   const studyPaths = Array.isArray(researchPlan.study_paths) ? researchPlan.study_paths as AnyRow[] : [];
+  const intakeOptions = Array.isArray(researchPlan.intake_options) ? researchPlan.intake_options as AnyRow[] : [];
   return (
     <div className="space-y-4">
       <Panel className="p-5">
@@ -3482,10 +3483,30 @@ function ProfilePage() {
           <Metric label="IELTS Date" value={String(testPlan.planned_date ?? "2027-08")} />
           <Metric label="GRE Target" value={String(grePlan.target_total ?? 320)} />
           <Metric label="GRE Date" value={String(grePlan.planned_date ?? "2027-08")} />
-          <Metric label="Target Intake" value={String(researchPlan.target_intake ?? "September 2028")} />
+          <Metric label="Target Intake" value={`${String(researchPlan.target_intake ?? "September 2028")}${researchPlan.backup_intake ? ` / ${String(researchPlan.backup_intake)}` : ""}`} />
           <Metric label="Application Cycle" value={String(researchPlan.application_cycle ?? "2028/29")} />
         </div>
       </Panel>
+
+      {intakeOptions.length > 0 && (
+        <Panel className="p-4">
+          <SectionTitle title="Intake Options" />
+          <div className="grid gap-3 md:grid-cols-2">
+            {intakeOptions.map((option) => (
+              <div className="border-2 border-[var(--border)] bg-[var(--bg-primary)] p-4" key={String(option.key)}>
+                <div className={`mono text-[10px] font-bold uppercase ${option.role === "primary" ? "text-[var(--accent-indigo)]" : "text-[var(--accent-amber)]"}`}>{option.role === "primary" ? "Main plan" : "Backup route"}</div>
+                <h3 className="heading mt-2 text-xl font-semibold">{String(option.label)}</h3>
+                <p className="mt-2 text-sm text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">Apply:</strong> {String(option.applyWindow)}</p>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">Where:</strong> {asStringList(option.regions).join(" | ")}</p>
+                <div className="mt-3 text-xs font-bold uppercase text-[var(--accent-emerald)]">For</div>
+                <ul className="mt-1 list-disc pl-5 text-sm leading-6 text-[var(--text-secondary)]">{asStringList(option.pros).map((item) => <li key={item}>{item}</li>)}</ul>
+                <div className="mt-2 text-xs font-bold uppercase text-[var(--accent-red)]">Against</div>
+                <ul className="mt-1 list-disc pl-5 text-sm leading-6 text-[var(--text-secondary)]">{asStringList(option.cons).map((item) => <li key={item}>{item}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
 
       <Panel className="p-4">
         <SectionTitle title="My Course Options" />
