@@ -845,7 +845,202 @@ const februaryRouteFormSeeds: FormChecklistSeed[] = [
   },
 ];
 
+/**
+ * Singapore and Canada courses for both 2028 routes, researched against official pages on sgcaChecked.
+ * Dates for the 2028 intakes are projected from the published 2027 rule and marked "Expected".
+ * Canada has almost no relevant January-start taught master's; its options here are September 2028.
+ */
+const sgcaChecked = "2026-12-17";
+
+function sgcaForm(
+  title: string,
+  url: string,
+  notes: Omit<FormChecklistSeed["notes"], "sourceConfidence" | "availability" | "lastChecked" | "route"> & { source: string },
+): FormChecklistSeed {
+  const { source, ...rest } = notes;
+  return {
+    title,
+    type: "application_form",
+    url,
+    status: "watch",
+    notes: {
+      ...rest,
+      route: "applications",
+      sourceConfidence: `${source} checked ${sgcaChecked}`,
+      availability: "watch",
+      lastChecked: sgcaChecked,
+    },
+  };
+}
+
+const singaporeCanadaFormSeeds: FormChecklistSeed[] = [
+  sgcaForm(
+    "JCU Singapore Master of Psychological Science, Business Psychology (February 2028)",
+    "https://www.jcu.edu.sg/courses-and-study/courses/course/-master-of-psychological-science-majoring-in-business-psychology",
+    {
+      target: "James Cook University Singapore: Master of Psychological Science (Business Psychology)",
+      region: "Singapore",
+      stage: "Admission form",
+      priority: "P2",
+      cycle: "February 2028 intake (backup route); trimesters start February, May and September",
+      deadline: "No fixed deadline published; apply about 3 months before the trimester (aim for Oct-Nov 2027)",
+      action: "Ask JCU admissions for the February 2028 application cut-off and the Student's Pass timeline, then apply by November 2027.",
+      why: "16-month psychology master with consumer psychology, accredited by the Association of Business Psychologists (UK). One of the few psychology masters with a February start.",
+      documents: ["Transcript", "Degree certificate or expected-graduation letter", "CV", "IELTS", "Passport"],
+      evidence: "Mentally Prepare user research and the derealization paper show applied psychology plus methods.",
+      source: "Official JCU Singapore course page (Feb, May and Sep intakes; 16 months; international fee S$58,696.50)",
+    },
+  ),
+  sgcaForm(
+    "JCU Singapore Master of Psychological Science, Business Psychology (September 2028)",
+    "https://www.jcu.edu.sg/courses-and-study/courses/course/-master-of-psychological-science-majoring-in-business-psychology",
+    {
+      target: "James Cook University Singapore: Master of Psychological Science (Business Psychology)",
+      region: "Singapore",
+      stage: "Admission form",
+      priority: "P3",
+      cycle: "September 2028 intake (main plan); same course as the February row",
+      deadline: "No fixed deadline published; aim for May-June 2028",
+      action: "Keep as a safe September option if the UK and US offers are weak. Same documents as the February row.",
+      why: "Same course, September trimester. Easier admission than NUS or NTU.",
+      documents: ["Transcript", "Degree certificate", "CV", "IELTS", "Passport"],
+      evidence: "Same as the February row.",
+      source: "Official JCU Singapore course page",
+    },
+  ),
+  sgcaForm(
+    "NUS MSc Marketing Analytics and Insights (August 2028)",
+    "https://mscmarketing.nus.edu.sg/admissions/application-process/",
+    {
+      target: "National University of Singapore Business School: MSc in Marketing Analytics and Insights",
+      region: "Singapore",
+      stage: "Admission form",
+      priority: "P1",
+      cycle: "August 2028 intake (main plan); expected to open ~1 Sep 2027. Last cycle: opened 1 Sep 2026 for August 2027",
+      deadline: "Expected ~15 Feb 2028, projected from last cycle (15 Feb 2027 for August 2027)",
+      action: "Apply in the first months after it opens. Stress the consumer insight side: survey design, behavioural data and the Mentally Prepare user research.",
+      why: "Top Asian business school, one-year consumer insight and analytics master. Strong route into Singapore marketing and insight roles.",
+      documents: ["Transcript", "Degree certificate", "CV", "Essays", "IELTS", "GRE or GMAT if requested", "Passport"],
+      openDate: "2027-09-01",
+      deadlineDate: "2028-02-15",
+      evidence: "Quantitative methods from the research paper plus product metrics from Mentally Prepare.",
+      source: "Official NUS MSc Marketing application-process page (August intake; opens 1 Sep, closes 15 Feb)",
+    },
+  ),
+  sgcaForm(
+    "NTU MSc Marketing Science (July 2028)",
+    "https://www.ntu.edu.sg/business/admissions/graduate-studies/msc-marketing-science/admissions",
+    {
+      target: "Nanyang Business School, NTU Singapore: MSc Marketing Science",
+      region: "Singapore",
+      stage: "Admission form",
+      priority: "P1",
+      cycle: "July 2028 intake (main-plan year; starts July, not September); expected to open ~Sep 2027. Last cycle: opened Sep 2026 for July 2027",
+      deadline: "Expected rounds ~30 Nov 2027 (with scholarship consideration), ~31 Jan 2028 and ~31 Mar 2028, projected from the July 2027 rounds",
+      action: "Apply in Round 1 by 30 November 2027 to be considered for scholarships. Rolling review, so earlier is better.",
+      why: "One-year master in consumer insight, marketing analytics and AI. Pairs well with NUS as the second Singapore option.",
+      documents: ["Transcript", "Degree certificate", "CV", "Essays", "IELTS", "GMAT or GRE if requested", "Passport"],
+      openDate: "2027-09-01",
+      deadlineDate: "2027-11-30",
+      evidence: "Behavioural research methods plus Mentally Prepare growth and user data.",
+      source: "Official NTU MSc Marketing Science admissions page (July 2027 intake: rounds 30 Nov 2026, 31 Jan 2027, 31 Mar 2027)",
+    },
+  ),
+  sgcaForm(
+    "SMU Master of IT in Business (January 2028)",
+    "https://masters.smu.edu.sg/programme/master-of-it-in-business",
+    {
+      target: "Singapore Management University: Master of IT in Business (Data Science & Analytics or Digital Transformation track)",
+      region: "Singapore",
+      stage: "Admission form",
+      priority: "P3",
+      cycle: "January 2028 intake (backup route); applications June-November 2027. Also an August intake",
+      deadline: "Expected ~30 Nov 2027 (January intake applications run June-November)",
+      action: "Only if you want a technical analytics route. Needs GMAT, GRE or the SMU Admissions Test; the GRE you plan for August 2027 covers it.",
+      why: "One of the few relevant January starts in Singapore. Weaker fit: an IT and analytics degree, not psychology; the class averages about 4 years of work experience.",
+      documents: ["Transcript", "Degree certificate", "CV", "GRE or GMAT or SMU test", "IELTS", "Passport"],
+      openDate: "2027-06-01",
+      deadlineDate: "2027-11-30",
+      evidence: "Data work from the research paper and product analytics from Mentally Prepare.",
+      source: "Official SMU MITB page (August and January intakes; January applications June-November; fee S$56,680)",
+    },
+  ),
+  sgcaForm(
+    "University of Toronto Master of Information, UX Design (September 2028)",
+    "https://ischool.utoronto.ca/future-students/apply-to-masters-programs/",
+    {
+      target: "University of Toronto Faculty of Information: Master of Information, User Experience Design concentration",
+      region: "Canada",
+      stage: "Admission form",
+      priority: "P1",
+      cycle: "September 2028 intake (main plan); September start only",
+      deadline: "Expected ~31 Jan 2028, projected from last cycle (31 Jan 2027 for September 2027); decisions by end of May",
+      action: "Apply by January 2028 with a statement of interest built on the UX research internship and Mentally Prepare. Line up 2 references. Fee CAD 135.",
+      why: "Top Canadian UX programme, open to psychology graduates. Canadian post-graduation work permit is a strong stay-back route.",
+      documents: ["Transcript", "Degree certificate", "CV", "Statement of interest", "2 references", "IELTS", "Passport"],
+      deadlineDate: "2028-01-31",
+      evidence: "UX research internship case study plus Mentally Prepare user research.",
+      source: "Official U of T iSchool apply page (September entry; regular deadline 31 Jan; mid-B average; 2 references)",
+    },
+  ),
+  sgcaForm(
+    "University of Guelph MSc Marketing and Consumer Studies (September 2028)",
+    "https://www.uoguelph.ca/programs/lang/msc-marketing",
+    {
+      target: "University of Guelph, Lang School of Business: MSc Marketing and Consumer Studies (thesis or major research project)",
+      region: "Canada",
+      stage: "Admission form",
+      priority: "P2",
+      cycle: "September 2028 intake (main plan); September entry",
+      deadline: "Expected ~15 Jan 2028, projected from the published 15 January rule",
+      action: "Pick the thesis route and email one consumer behaviour professor before applying; a named supervisor helps thesis admits.",
+      why: "16-month consumer studies MSc with a research thesis option, the closest Canadian match to consumer psychology. Admission average B (73%).",
+      documents: ["Transcript", "Degree certificate", "CV", "Statement of intent", "References", "IELTS", "Passport"],
+      deadlineDate: "2028-01-15",
+      evidence: "The derealization paper shows you can carry a thesis.",
+      source: "Official Guelph programme page (September entry, 15 January deadline, 16 months, B average)",
+    },
+  ),
+  sgcaForm(
+    "Waterloo Master of Digital Experience Innovation (September 2028)",
+    "https://uwaterloo.ca/future-graduate-students/programs/by-faculty/arts/digital-experience-innovation-master-digital-experience-mdei",
+    {
+      target: "University of Waterloo, Stratford School: Master of Digital Experience Innovation (MDEI)",
+      region: "Canada",
+      stage: "Admission form",
+      priority: "P3",
+      cycle: "September 2028 intake (main plan); 8 months full time, delivered online",
+      deadline: "Expected ~1 Feb 2028 for the application and ~15 Feb 2028 for documents, projected from the published rule",
+      action: "Check whether the online format allows a study permit and work permit before applying. If not, keep it only as a cheap remote option.",
+      why: "Short digital experience and UX strategy master. Online delivery means it is probably not a route to living in Canada.",
+      documents: ["Transcript", "Degree certificate", "CV", "Statement", "References", "IELTS"],
+      deadlineDate: "2028-02-01",
+      evidence: "Mentally Prepare as a digital product case study.",
+      source: "Official Waterloo MDEI page (1 Feb application deadline, 15 Feb documents, 8 months, online)",
+    },
+  ),
+  sgcaForm(
+    "Carleton Master of Human-Computer Interaction (September 2028)",
+    "https://carleton.ca/hci/deadlines/",
+    {
+      target: "Carleton University: Master of Human-Computer Interaction",
+      region: "Canada",
+      stage: "Admission form",
+      priority: "P3",
+      cycle: "September 2028 intake (main plan); Fall start only, 2 years",
+      deadline: "Expected ~15 Jan 2028, projected from the published 15 January rule",
+      action: "Apply only if an HCI professor emails to say they will supervise and fund you. Carleton says it typically does not admit international students otherwise.",
+      why: "Strong HCI programme, but international admission needs a GPA of about 85% plus a funded supervisor, so the odds are low.",
+      documents: ["Transcript", "Degree certificate", "CV", "Statement", "References", "Supervisor email", "IELTS"],
+      deadlineDate: "2028-01-15",
+      evidence: "Derealization/VR research is the hook for an HCI supervisor.",
+      source: "Official Carleton HCI deadlines page (Fall only; 15 January; international applicants rarely admitted)",
+    },
+  ),
+];
+
 export const formChecklistSeeds: FormChecklistSeed[] = [
   ...lastCycleFormSeeds.map(projectFormToTargetCycle),
   ...februaryRouteFormSeeds,
+  ...singaporeCanadaFormSeeds,
 ];

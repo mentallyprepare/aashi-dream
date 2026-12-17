@@ -144,7 +144,7 @@ const cycleTasks = [
     priority: "p2",
     dueDate: `${prepYear}-05-31`,
     notes:
-      "Backup route. A starter list of six January/February 2028 courses is in the Forms checklist (Leiden, Twente, Melbourne, UEA, Goldsmiths, Heriot-Watt). Trim it to 3-4, check entry requirements, and add Melbourne's closing date. Earliest deadline: Twente, 15 Sep 2027.",
+      "Backup route. A starter list of eight January/February 2028 courses is in the Forms checklist (Leiden, Twente, Melbourne, UEA, Goldsmiths, Heriot-Watt, JCU Singapore, SMU). Trim it to 3-4, check entry requirements, and add the Melbourne and JCU closing dates. Earliest deadline: Twente, 15 Sep 2027.",
   },
   {
     title: `Decide September vs February ${TARGET_INTAKE_YEAR} intake`,

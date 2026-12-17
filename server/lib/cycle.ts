@@ -80,7 +80,14 @@ export const INTAKE_OPTIONS: IntakeOption[] = [
     role: "primary",
     starts: `${TARGET_INTAKE_YEAR}-09`,
     applyWindow: `Sep ${TARGET_INTAKE_YEAR - 1} - spring ${TARGET_INTAKE_YEAR} (scholarships from Oct ${TARGET_INTAKE_YEAR - 1})`,
-    regions: ["UK (LSE, UCL, Warwick, Bath)", "USA (CMU, Penn, NYU)", "Netherlands (Erasmus)", "Europe"],
+    regions: [
+      "UK (LSE, UCL, Warwick, Bath)",
+      "USA (CMU, Penn, NYU)",
+      "Netherlands (Erasmus)",
+      "Europe",
+      "Singapore (NUS August, NTU July, JCU September)",
+      "Canada (Toronto UX, Guelph, Waterloo; deadlines mid Jan - 1 Feb 2028)",
+    ],
     pros: [
       "All current top-choice behavioural science courses start in September",
       "Chevening, Commonwealth and most university scholarships are built around this intake",
@@ -98,7 +105,8 @@ export const INTAKE_OPTIONS: IntakeOption[] = [
       "Australia (Semester 1, late Feb / early Mar)",
       "UK January-start MScs (mostly marketing, business analytics, psychology conversion)",
       "Netherlands February / Germany April summer-semester starts",
-      "Singapore and Canada January starts",
+      "Singapore (JCU February trimester, SMU January)",
+      "Canada: almost no relevant January-start master's",
     ],
     pros: ["Starts seven months earlier", "Shorter gap after graduation", "Same July-August 2027 test window still works"],
     cons: [
