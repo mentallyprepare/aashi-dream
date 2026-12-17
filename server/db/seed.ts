@@ -19,6 +19,7 @@ import {
   visaTracker,
 } from "./schema.js";
 import { formChecklistSeeds } from "./form-seeds.js";
+import { TARGET_INTAKE_LABEL, TARGET_INTAKE_YEAR, TEST_PLAN } from "../lib/cycle.js";
 
 const now = () => new Date().toISOString();
 
@@ -221,17 +222,18 @@ async function seedIfEmpty() {
       year: "Final Year (4th Year)",
       gpa: null,
       ielts: {
-        planned_date: "2026-11",
+        planned_date: TEST_PLAN.ieltsMonth,
         target: 7.5,
         current_score: null,
         gre: {
-          planned_date: "2026-11",
+          planned_date: TEST_PLAN.greMonth,
+          window_label: TEST_PLAN.windowLabel,
           target_total: 320,
           quant_target: 160,
           verbal_target: 160,
           awa_target: 4,
           current_total: null,
-          status: "planning_for_first_week_of_november",
+          status: `planning_for_${TEST_PLAN.windowLabel.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`,
           strategy: "Use GRE for USA routes such as Penn MBDS or other programmes that require it. UK and Europe remain IELTS/programme-led unless a course explicitly asks for GRE.",
         },
       },
@@ -268,7 +270,8 @@ async function seedIfEmpty() {
       ],
       experienceTags: [
         "UX Researcher Internship",
-        "GRE November 2026 plan",
+        `GRE ${TEST_PLAN.windowLabel} plan`,
+        `Target intake ${TARGET_INTAKE_LABEL}`,
         "Marketing and Consumer Analytics pathway",
         "USA test strategy",
         "User interviews",
@@ -361,8 +364,8 @@ async function seedIfEmpty() {
   if (existingTasks === 0) {
     db.insert(tasks).values([
       { title: "Finish research paper submission package", category: "research", priority: "p1", status: "in_progress", dueDate: "2026-07-31", source: "ai", notes: "Highest leverage action.", createdAt: now(), updatedAt: now() },
-      { title: "Build November GRE and IELTS preparation calendar", category: "tests", priority: "p1", status: "todo", dueDate: "2026-09-10", source: "ai", notes: "Target IELTS 7.5 and GRE 320+; begin with untimed diagnostics and request dyslexia accommodations early.", createdAt: now(), updatedAt: now() },
-      { title: "Book GRE and IELTS for first week of November 2026", category: "tests", priority: "p1", status: "todo", dueDate: "2026-09-20", source: "manual", notes: "Choose test dates at least three days apart, confirm passport-name match, request dyslexia accommodations early, and add Penn MBDS score-code planning.", createdAt: now(), updatedAt: now() },
+      { title: `Build ${TEST_PLAN.windowLabel} GRE and IELTS preparation calendar`, category: "tests", priority: "p1", status: "todo", dueDate: `${TARGET_INTAKE_YEAR - 1}-03-01`, source: "ai", notes: "Target IELTS 7.5 and GRE 320+; begin with untimed diagnostics and request dyslexia accommodations early.", createdAt: now(), updatedAt: now() },
+      { title: `Book GRE and IELTS for ${TEST_PLAN.windowLabel}`, category: "tests", priority: "p1", status: "todo", dueDate: TEST_PLAN.bookBy, source: "manual", notes: "Choose test dates at least three days apart, confirm passport-name match, request dyslexia accommodations early, and add Penn MBDS score-code planning.", createdAt: now(), updatedAt: now() },
       { title: "Start 8-week dyslexia-friendly GRE and IELTS sprint", category: "tests", priority: "p1", status: "todo", dueDate: "2026-09-10", source: "manual", notes: "Use 25-minute blocks, official ETS/Cambridge material, one error notebook, weekly review and gradual timed practice.", createdAt: now(), updatedAt: now() },
       { title: "Build Marketing and Consumer Analytics second-route shortlist", category: "applications", priority: "p2", status: "todo", dueDate: "2026-09-25", source: "manual", notes: "Select 4-6 programmes with consumer behaviour, market research, experimentation, statistics and analytics. Avoid broad marketing degrees with weak analytical content.", createdAt: now(), updatedAt: now() },
       { title: "Decide USA GRE-required shortlist", category: "applications", priority: "p1", status: "todo", dueDate: "2026-09-15", source: "manual", notes: "Mark Penn MBDS as GRE-required unless waiver applies. Verify CMU MHCI, NYU MA Psychology, Berkeley MIMS and other USA routes one by one.", createdAt: now(), updatedAt: now() },
@@ -436,7 +439,9 @@ async function seedIfEmpty() {
   }
 
   for (const form of formChecklistSeeds) {
-    const existing = db.select().from(documents).where(eq(documents.title, form.title)).get();
+    const existing =
+    db.select().from(documents).where(eq(documents.title, form.title)).get() ??
+    (form.previousTitle ? db.select().from(documents).where(eq(documents.title, form.previousTitle)).get() : undefined);
     const values = {
       title: form.title,
       type: form.type,

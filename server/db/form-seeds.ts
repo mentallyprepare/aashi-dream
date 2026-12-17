@@ -1,7 +1,19 @@
+import {
+  TARGET_CYCLE_LABEL,
+  TARGET_INTAKE_LABEL,
+  TARGET_INTAKE_YEAR,
+  TEST_PLAN,
+  relabelCycleText,
+  shiftByYears,
+  yearsToTargetCycle,
+} from "../lib/cycle.js";
+
 export type FormAvailability = "open" | "opening_soon" | "watch" | "closed" | "not_eligible";
 
 export type FormChecklistSeed = {
   title: string;
+  /** Title used in the previous cycle, so the stored row is renamed instead of duplicated. */
+  previousTitle?: string;
   type: "application_form" | "leadership_form";
   url: string;
   status: string;
@@ -28,7 +40,11 @@ export type FormChecklistSeed = {
 const checked = "2026-09-07";
 const currentCheck = "2026-10-23";
 
-export const formChecklistSeeds: FormChecklistSeed[] = [
+// Verified research for the September 2027 intake. Kept as the factual record of the last cycle;
+// projectFormToTargetCycle() turns it into the plan for TARGET_INTAKE_YEAR.
+const SEED_INTAKE_YEAR = 2027;
+
+const lastCycleFormSeeds: FormChecklistSeed[] = [
   {
     title: "Chevening India Scholarship Application",
     type: "application_form",
@@ -623,3 +639,71 @@ export const formChecklistSeeds: FormChecklistSeed[] = [
     },
   },
 ];
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function shortDate(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return `${day} ${MONTHS[month - 1]} ${year}`;
+}
+
+function shortMonth(isoMonth: string) {
+  const [year, month] = isoMonth.split("-").map(Number);
+  return `${MONTHS[month - 1]} ${year}`;
+}
+
+/**
+ * Moves a last-cycle form onto the target intake. Dates are projected by whole years from the
+ * verified last cycle, labelled as expected, and left on "watch" until the new official page is live.
+ */
+export function projectFormToTargetCycle(form: FormChecklistSeed): FormChecklistSeed {
+  const intakeShift = TARGET_INTAKE_YEAR - SEED_INTAKE_YEAR;
+  if (intakeShift <= 0) return form;
+  const { notes } = form;
+
+  if (form.title === "GRE General Test Registration") {
+    return {
+      ...form,
+      notes: {
+        ...notes,
+        cycle: `${TEST_PLAN.windowLabel} test plan for the ${TARGET_INTAKE_LABEL} intake`,
+        deadline: `Book by ${shortDate(TEST_PLAN.bookBy)}; sit GRE and IELTS in ${TEST_PLAN.windowLabel} so scores are ready before the first ${TARGET_CYCLE_LABEL} forms open`,
+        action: `Create the ETS account, choose GRE General Test, pick a ${TEST_PLAN.windowLabel} date (leave a retake buffer before October), and map score-send codes for Penn MBDS plus any other USA program that requires or recommends GRE.`,
+        deadlineDate: TEST_PLAN.bookBy,
+        availability: "open",
+      },
+    };
+  }
+
+  const referenceOnly = ["IELTS Academic Registration", "UCAS Applying Hub"];
+  if (form.type !== "application_form" || referenceOnly.includes(form.title) || notes.availability === "not_eligible") {
+    return form;
+  }
+
+  const years = notes.deadlineDate ? yearsToTargetCycle(notes.deadlineDate) : intakeShift;
+  const deadlineDate = shiftByYears(notes.deadlineDate, years);
+  const openDate = shiftByYears(notes.openDate, years);
+  const deadline = deadlineDate
+    ? `Expected ~${shortDate(deadlineDate)}, projected from last cycle (${notes.deadline}). Verify on the official page once the ${TARGET_CYCLE_LABEL} cycle is posted.`
+    : `${notes.deadline} (last-cycle rule; re-check for ${TARGET_CYCLE_LABEL}).`;
+  const title = relabelCycleText(form.title, intakeShift);
+
+  return {
+    ...form,
+    title,
+    previousTitle: title !== form.title ? form.title : undefined,
+    status: "watch",
+    notes: {
+      ...notes,
+      target: relabelCycleText(notes.target, intakeShift),
+      cycle: `${TARGET_CYCLE_LABEL} (${TARGET_INTAKE_LABEL} intake)${openDate ? `: expected to open ~${shortMonth(openDate.slice(0, 7))}` : ": watch for the new page"}. Last cycle: ${notes.cycle}`,
+      deadline,
+      sourceConfidence: `Projected for ${TARGET_CYCLE_LABEL} from: ${notes.sourceConfidence}`,
+      availability: "watch",
+      openDate,
+      deadlineDate,
+    },
+  };
+}
+
+export const formChecklistSeeds: FormChecklistSeed[] = lastCycleFormSeeds.map(projectFormToTargetCycle);

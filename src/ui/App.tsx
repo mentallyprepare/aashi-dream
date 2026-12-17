@@ -231,7 +231,7 @@ function admissionBriefForUniversity(university: University) {
       english: "Check Bath postgraduate English rules. Indian English-medium background may be assessed in some cases, but IELTS proof should stay ready.",
       materials: ["Online application", "Academic transcript", "Degree certificate if available", "Personal statement", "CV", "Reference(s)", "English proof if required"],
       curriculum: "1-year MSc Applied Psychology and Economic Behaviour. Strong bridge between psychology, economics, decision-making and behavioural science.",
-      deadline: "Course starts September 2026. Verify exact deadline on Bath course page because postgraduate deadlines can close when full.",
+      deadline: "Target entry September 2028 (apply from autumn 2027). Verify exact deadline on Bath course page because postgraduate deadlines can close when full.",
       sourceNote: "Official Bath pages confirm 1-year course structure and Bath's UK top-10 reputation signals. Entry and English rules must be checked on the course page before applying.",
       confidence: { prerequisites: "official", english: "verify", academic: "official", deadline: "verify", cost: "verify", curriculum: "official" },
     };
@@ -1091,7 +1091,7 @@ function StartHerePage() {
     { stage: "7", title: "Offer and visa", decision: "Which admit has best ROI and mobility?", action: "Compare cost, visa, work rights, alumni outcomes, and career fit before paying deposits." },
   ];
   const immediateDecisions = [
-    { title: "GRE / GRA confusion", value: "GRE is an exam you are planning for the first week of November 2026; GA/RA/TA are assistantship roles. For you, IELTS is universal, GRE is USA-specific, RA/TA/GA is funding/networking after shortlist." },
+    { title: "GRE / GRA confusion", value: "GRE is an exam you are planning for July-August 2027; GA/RA/TA are assistantship roles. For you, IELTS is universal, GRE is USA-specific, RA/TA/GA is funding/networking after shortlist." },
     { title: "MBA / management routes", value: "MBA or generic management is P3 now. Behavioural Science, HCI/UX Research, Consumer Psychology and Product Psychology stay P1/P2 because they fit your proof." },
     { title: "Quality problem", value: "The current quality blockers are not ideas; they are evidence. You need a submitted research paper, strong IELTS, one polished UX case study, and two recommenders." },
     { title: "Second course route", value: "MSc Marketing or Consumer Analytics is now P2. Prioritise courses with consumer behaviour, market research, experimentation, statistics and analytics, not broad generic marketing degrees." },
@@ -1826,7 +1826,7 @@ function UniversityDetailModal({ university, onClose, onAdd, isAdding }: { unive
             {courseRecord && <CourseResearchDetailPanel record={courseRecord} />}
 
             {collegeForms.length > 0 && <Panel className="p-4">
-              <SectionTitle title="2027 application form and requirements" />
+              <SectionTitle title="2028 application form and requirements" />
               <div className="space-y-3">
                 {collegeForms.map((row) => {
                   const meta = formMeta(row);
@@ -2161,7 +2161,7 @@ function ApplicationFormsPage() {
             <div className="mono text-[10px] font-bold uppercase tracking-widest text-[var(--accent-emerald)]">Live Form Watch</div>
             <h3 className="heading mt-1 text-xl font-semibold">Forms coming out now</h3>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--text-secondary)]">
-              Updated from official pages. Treat Open Now and Opening Soon as the current execution queue; Watch means prepare the packet but wait for the 2027/28 page refresh.
+              Updated from official pages. Treat Open Now and Opening Soon as the current execution queue; Watch means prepare the packet but wait for the 2028/29 page refresh. Dates marked Expected are projected from the last verified cycle.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -3479,9 +3479,11 @@ function ProfilePage() {
         <p className="mt-1 text-[var(--text-secondary)]">{String(row.degree)} | {String(row.university)} | {String(row.year)}</p>
         <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Metric label="IELTS Target" value={String(testPlan.target ?? 7.5)} />
-          <Metric label="IELTS Date" value={String(testPlan.planned_date ?? "2026-11")} />
+          <Metric label="IELTS Date" value={String(testPlan.planned_date ?? "2027-08")} />
           <Metric label="GRE Target" value={String(grePlan.target_total ?? 320)} />
-          <Metric label="GRE Date" value={String(grePlan.planned_date ?? "2026-11")} />
+          <Metric label="GRE Date" value={String(grePlan.planned_date ?? "2027-08")} />
+          <Metric label="Target Intake" value={String(researchPlan.target_intake ?? "September 2028")} />
+          <Metric label="Application Cycle" value={String(researchPlan.application_cycle ?? "2028/29")} />
         </div>
       </Panel>
 
@@ -3505,7 +3507,7 @@ function ProfilePage() {
         <div className="grid gap-3 md:grid-cols-3">
           <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-4">
             <div className="mono text-[10px] font-bold uppercase text-[var(--accent-indigo)]">GRE</div>
-            <div className="heading mt-1 text-lg font-semibold">First week of November 2026</div>
+            <div className="heading mt-1 text-lg font-semibold">{String(grePlan.window_label ?? grePlan.planned_date ?? "July-August 2027")}</div>
             <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">{String(grePlan.strategy ?? "Use GRE only where USA programmes require or reward it.")}</p>
           </div>
           <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-4">

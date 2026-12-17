@@ -10,7 +10,9 @@ initDb();
 const now = nowIso();
 
 for (const form of formChecklistSeeds) {
-  const existing = db.select().from(documents).where(eq(documents.title, form.title)).get();
+  const existing =
+    db.select().from(documents).where(eq(documents.title, form.title)).get() ??
+    (form.previousTitle ? db.select().from(documents).where(eq(documents.title, form.previousTitle)).get() : undefined);
   const values = {
     title: form.title,
     type: form.type,

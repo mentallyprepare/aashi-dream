@@ -226,6 +226,9 @@ Body: { type: string, context?: object }
 ```
 If `OPENAI_API_KEY` is not set, the endpoint returns a 200 with `{ error: "Add OPENAI_API_KEY to .env to unlock AI features" }` — never crashes.
 
+## Application Cycle
+The target intake lives in `server/lib/cycle.ts` (`TARGET_INTAKE_YEAR`). `server/db/repair-target-cycle.ts` runs last at startup and moves scholarship, application, shortlist, LOR, research and task dates into that cycle. `form-seeds.ts` keeps the verified 2027-intake research as the factual record and projects it forward with `projectFormToTargetCycle()` (dates marked "Expected", status `watch`). To change the intake, edit the constant and restart.
+
 ## Key Rules
 1. Every number/card/chart pulls from SQLite — no hardcoded UI data
 2. All dates in ISO 8601, displayed in IST (Asia/Kolkata)
@@ -243,5 +246,6 @@ Anushka is a final-year BSc Psychology (Honours + Research) student at Christ Un
 - Runs a startup called "Mentally Prepare" (anonymous 21-day journaling app for college students)
 - Was an HPAIR Harvard Conference delegate, HP Dreams Unlocked Top 40 finalist
 - Targeting MSc programs in Behavioral Science, Consumer Psychology, HCI, UX, Product Psychology
-- Planning IELTS in Oct 2025 (target: 7.5)
+- Target intake: **September 2028** (2028/29 cycle; applications Sep 2027 – spring 2028). Gap year after graduating mid-2027
+- Planning IELTS + GRE in July–August 2027 (IELTS target 7.5, GRE 320+)
 - Target countries: USA, UK, Europe, Canada, Australia, Singapore

@@ -25,6 +25,7 @@
     "repair:forms": "tsx server/db/repair-forms-checklist.ts",
     "repair:gre": "tsx server/db/repair-gre-planning.ts",
     "repair:study-plan": "tsx server/db/repair-study-plan.ts",
+    "repair:cycle": "tsx server/db/repair-target-cycle.ts",
     "check": "tsc --noEmit"
   },
   "dependencies": {
