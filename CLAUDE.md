@@ -124,6 +124,7 @@ No gradients. No illustrations. No rounded-everything. Sharp, dense, data-rich. 
 - All DB tables + full seed data (60 universities, 30 scholarships, 10 careers, etc.)
 - All CRUD API endpoints
 - Dashboard with KPIs, top action strip, 3-column grid
+- Deadline Timeline (`page === "timeline"`): every dated form, scholarship, application, referee and task by month, filterable by September/February route
 - Elite Universities page — filter bar, university cards, detail modal, add to shortlist
 - Profile page — raw data view + notes autosave
 - Faculty Intelligence page — people CRM with status pipeline

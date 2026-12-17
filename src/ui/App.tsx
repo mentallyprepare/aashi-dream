@@ -2,6 +2,7 @@
   BarChart3,
   BookOpen,
   BriefcaseBusiness,
+  CalendarDays,
   ChevronLeft,
   CircleUserRound,
   FileText,
@@ -400,7 +401,7 @@ function universityStrategy(university: University) {
 }
 
 const navGroups: Array<{ title: string; items: Array<{ key: PageKey; label: string; icon: React.ElementType }> }> = [
-  { title: "Start", items: [{ key: "guide", label: "Start Here", icon: Target }, { key: "dashboard", label: "Live Dashboard", icon: LayoutDashboard }, { key: "forms", label: "Forms To Fill", icon: BookOpen }, { key: "profile", label: "My Profile", icon: CircleUserRound }] },
+  { title: "Start", items: [{ key: "guide", label: "Start Here", icon: Target }, { key: "dashboard", label: "Live Dashboard", icon: LayoutDashboard }, { key: "timeline", label: "Deadline Timeline", icon: CalendarDays }, { key: "forms", label: "Forms To Fill", icon: BookOpen }, { key: "profile", label: "My Profile", icon: CircleUserRound }] },
   { title: "Colleges", items: [{ key: "universities", label: "Target Colleges", icon: GraduationCap }, { key: "shortlist", label: "Shortlist Board", icon: Target }, { key: "people", label: "Faculty CRM", icon: UsersRound }] },
   { title: "Proof", items: [{ key: "ielts", label: "Tests", icon: BarChart3 }, { key: "research", label: "Research", icon: FlaskConical }, { key: "sops", label: "SOP", icon: FileText }, { key: "lors", label: "LORs", icon: MessageSquareText }] },
   { title: "Apply", items: [{ key: "applications", label: "Applications", icon: BookOpen }, { key: "scholarships", label: "Scholarships", icon: Trophy }, { key: "visas", label: "Visa", icon: Plane }] },
@@ -3591,9 +3592,279 @@ function Placeholder({ title }: { title: string }) {
   );
 }
 
+type TimelineKind = "form_open" | "form_deadline" | "scholarship" | "application" | "referee" | "task";
+type TimelineRoute = "sep" | "feb" | "both";
+type TimelineEvent = {
+  key: string;
+  date: string;
+  kind: TimelineKind;
+  title: string;
+  detail: string;
+  route: TimelineRoute;
+  priority: string;
+  page: PageKey;
+  url?: string | null;
+  done: boolean;
+};
+
+const timelineKindLabels: Record<TimelineKind, string> = {
+  form_open: "Form opens",
+  form_deadline: "Form deadline",
+  scholarship: "Scholarship",
+  application: "Application",
+  referee: "Referee",
+  task: "Task",
+};
+
+const timelineKindFilters: Record<string, TimelineKind[]> = {
+  all: ["form_open", "form_deadline", "scholarship", "application", "referee", "task"],
+  forms: ["form_open", "form_deadline"],
+  scholarships: ["scholarship"],
+  applications: ["application"],
+  referees: ["referee"],
+  tasks: ["task"],
+};
+
+function timelineRouteOf(text: string): TimelineRoute {
+  const lower = text.toLowerCase();
+  if (/\((january|february) 20\d\d\)/.test(lower) || /^(january|february) 20\d\d intake/.test(lower)) return "feb";
+  if (/\((september|august|july) 20\d\d\)/.test(lower) || /^(september|august|july) 20\d\d intake/.test(lower)) return "sep";
+  // Month names followed by 2027 are prep dates (tests, references), not the intake.
+  const feb = /\b(january|february)\b(?! 2027)/.test(lower);
+  const sep = /\b(september|august)\b(?! 2027)/.test(lower) || lower.includes("july 2028");
+  if (feb && !sep) return "feb";
+  if (sep && !feb) return "sep";
+  return "both";
+}
+
+function timelineMonthLabel(date: string) {
+  const parsed = parseIstDate(date);
+  if (!parsed) return "No date";
+  return parsed.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+}
+
+function timelineDaysTone(days: number | null, done: boolean) {
+  if (done) return "text-[var(--text-secondary)]";
+  if (days === null) return "text-[var(--text-secondary)]";
+  if (days < 0) return "text-[var(--accent-red)]";
+  if (days <= 30) return "text-[var(--accent-red)]";
+  if (days <= 90) return "text-[var(--accent-amber)]";
+  return "text-[var(--accent-emerald)]";
+}
+
+function timelineDaysLabel(days: number | null) {
+  if (days === null) return "No date";
+  if (days < 0) return `${Math.abs(days)}d overdue`;
+  if (days === 0) return "Today";
+  return `in ${days}d`;
+}
+
+function buildTimelineEvents(input: {
+  documents: OfficialSource[];
+  scholarships: Scholarship[];
+  applications: AnyRow[];
+  lors: AnyRow[];
+  tasks: AnyRow[];
+  universities: University[];
+}): TimelineEvent[] {
+  const events: TimelineEvent[] = [];
+  const universityName = (id: unknown) => input.universities.find((row) => row.id === id)?.name ?? "University";
+
+  for (const row of formRowsFromDocuments(input.documents)) {
+    const meta = formMeta(row);
+    const live = formLiveStatus(meta);
+    if (live.status === "not_eligible") continue;
+    // Test bookings serve both intakes: scores are needed before either route's first deadline.
+    const isTest = meta.route === "ielts" || /\b(gre|ielts|toefl)\b/i.test(row.title);
+    const route = isTest ? "both" : timelineRouteOf(`${row.title} ${meta.cycle}`);
+    const base = { title: row.title, route, priority: meta.priority, page: "forms" as PageKey, url: row.url, done: false };
+    if (meta.openDate) events.push({ ...base, key: `form-open-${row.id}`, date: meta.openDate, kind: "form_open", detail: `Opens. ${meta.action}` });
+    if (meta.deadlineDate) events.push({ ...base, key: `form-deadline-${row.id}`, date: meta.deadlineDate, kind: "form_deadline", detail: meta.deadline });
+  }
+
+  const finishedScholarship = new Set(["submitted", "applied", "won", "awarded", "rejected", "not_eligible", "closed"]);
+  for (const row of input.scholarships) {
+    if (!row.deadline) continue;
+    events.push({
+      key: `scholarship-${row.id}`,
+      date: row.deadline,
+      kind: "scholarship",
+      title: row.name,
+      detail: `${row.country} | ${displayStatus(row.status)}${row.amountUsd ? ` | $${row.amountUsd.toLocaleString("en-US")}` : ""}`,
+      route: "sep",
+      priority: row.winningProbability === "high" ? "P1" : row.winningProbability === "medium" ? "P2" : "P3",
+      page: "scholarships",
+      url: row.url,
+      done: finishedScholarship.has(String(row.status)),
+    });
+  }
+
+  for (const row of input.applications) {
+    if (!row.deadline) continue;
+    const program = String(row.program ?? "");
+    events.push({
+      key: `application-${row.id}`,
+      date: String(row.deadline),
+      kind: "application",
+      title: `${universityName(row.universityId)}: ${program}`,
+      detail: `Status: ${displayStatus(String(row.status))}`,
+      route: timelineRouteOf(program),
+      priority: "P1",
+      page: "applications",
+      done: applicationStatuses.indexOf(String(row.status)) >= applicationStatuses.indexOf("applied"),
+    });
+  }
+
+  for (const row of input.lors) {
+    if (!row.deadline) continue;
+    events.push({
+      key: `lor-${row.id}`,
+      date: String(row.deadline),
+      kind: "referee",
+      title: `Ask ${String(row.name)} for a reference`,
+      detail: `${String(row.role)}, ${String(row.institution)} | ${displayStatus(String(row.status))}`,
+      route: "both",
+      priority: "P1",
+      page: "lors",
+      done: String(row.status) === "submitted",
+    });
+  }
+
+  for (const row of input.tasks) {
+    if (!row.dueDate) continue;
+    const title = String(row.title);
+    events.push({
+      key: `task-${row.id}`,
+      date: String(row.dueDate),
+      kind: "task",
+      title,
+      detail: `${displayStatus(String(row.category))} | ${displayStatus(String(row.status))}`,
+      route: timelineRouteOf(title),
+      priority: String(row.priority).toUpperCase().startsWith("P") ? String(row.priority).toUpperCase() : "P2",
+      page: "dashboard",
+      done: ["done", "completed", "complete"].includes(String(row.status)),
+    });
+  }
+
+  return events.sort((a, b) => a.date.localeCompare(b.date) || a.priority.localeCompare(b.priority) || a.title.localeCompare(b.title));
+}
+
+function DeadlineTimelinePage() {
+  const setPage = useUiStore((state) => state.setPage);
+  const [route, setRoute] = useState("all");
+  const [kind, setKind] = useState("all");
+  const [showDone, setShowDone] = useState("hide finished");
+  const documentsQuery = useQuery({ queryKey: ["application-forms"], queryFn: () => apiGet<OfficialSource[]>("/api/documents") });
+  const scholarshipsQuery = useQuery({ queryKey: ["scholarships"], queryFn: () => apiGet<Scholarship[]>("/api/scholarships") });
+  const applicationsQuery = useQuery({ queryKey: ["applications"], queryFn: () => apiGet<AnyRow[]>("/api/applications") });
+  const lorsQuery = useQuery({ queryKey: ["lors"], queryFn: () => apiGet<AnyRow[]>("/api/lors") });
+  const tasksQuery = useQuery({ queryKey: ["tasks"], queryFn: () => apiGet<AnyRow[]>("/api/tasks") });
+  const universitiesQuery = useQuery({ queryKey: ["universities"], queryFn: () => apiGet<University[]>("/api/universities") });
+  const queries = [documentsQuery, scholarshipsQuery, applicationsQuery, lorsQuery, tasksQuery, universitiesQuery];
+
+  if (queries.some((query) => query.isLoading)) return <div className="text-[var(--text-secondary)]">Loading deadline timeline...</div>;
+  const failed = queries.find((query) => query.isError);
+  if (failed) return <QueryErrorState title="Deadline Timeline could not load" error={failed.error} onRetry={() => queries.forEach((query) => void query.refetch())} />;
+
+  const events = buildTimelineEvents({
+    documents: documentsQuery.data ?? [],
+    scholarships: scholarshipsQuery.data ?? [],
+    applications: applicationsQuery.data ?? [],
+    lors: lorsQuery.data ?? [],
+    tasks: tasksQuery.data ?? [],
+    universities: universitiesQuery.data ?? [],
+  });
+
+  const kinds = timelineKindFilters[kind] ?? timelineKindFilters.all;
+  const visible = events.filter((event) => {
+    if (!kinds.includes(event.kind)) return false;
+    const wanted = route === "september" ? "sep" : route === "february" ? "feb" : "all";
+    if (wanted !== "all" && event.route !== wanted && event.route !== "both") return false;
+    if (showDone === "hide finished" && event.done) return false;
+    return true;
+  });
+
+  const withDays = visible.map((event) => ({ event, days: daysUntil(event.date) }));
+  const overdue = withDays.filter(({ event, days }) => !event.done && days !== null && days < 0 && event.kind !== "form_open" && event.kind !== "form_deadline" && event.kind !== "scholarship");
+  const upcoming = withDays.filter(({ days }) => days !== null && days >= 0);
+  const next30 = upcoming.filter(({ event, days }) => !event.done && days !== null && days <= 30).length;
+  const next90 = upcoming.filter(({ event, days }) => !event.done && days !== null && days <= 90).length;
+  const nextDeadline = upcoming.find(({ event }) => !event.done && event.kind !== "form_open" && event.kind !== "task");
+
+  const months: Array<{ label: string; items: typeof upcoming }> = [];
+  for (const item of upcoming) {
+    const label = timelineMonthLabel(item.event.date);
+    const last = months[months.length - 1];
+    if (last && last.label === label) last.items.push(item);
+    else months.push({ label, items: [item] });
+  }
+
+  const renderRow = ({ event, days }: { event: TimelineEvent; days: number | null }) => (
+    <div className={`grid gap-3 border-t border-[var(--border)] py-3 md:grid-cols-[110px_120px_1fr_auto] ${event.done ? "opacity-60" : ""}`} key={event.key}>
+      <div>
+        <div className="mono text-sm font-bold text-[var(--text-primary)]">{formatIstDate(event.date)}</div>
+        <div className={`mono text-[11px] font-bold ${timelineDaysTone(days, event.done)}`}>{event.done ? "Done" : timelineDaysLabel(days)}</div>
+      </div>
+      <div className="flex flex-wrap items-start gap-1.5">
+        <span className="mono border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--text-secondary)]">{timelineKindLabels[event.kind]}</span>
+        <span className="mono border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--text-secondary)]">{event.priority}</span>
+        {event.route !== "both" ? <span className={`mono border px-2 py-0.5 text-[10px] font-bold uppercase ${event.route === "feb" ? "border-[color:rgba(245,158,11,0.45)] text-[var(--accent-amber)]" : "border-[color:rgba(99,102,241,0.45)] text-[var(--accent-indigo)]"}`}>{event.route === "feb" ? "Feb 2028 route" : "Sep 2028 route"}</span> : null}
+      </div>
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-[var(--text-primary)]">{event.title}</div>
+        <div className="mt-0.5 text-xs text-[var(--text-secondary)]">{event.detail}</div>
+      </div>
+      <div className="flex items-start gap-2">
+        {event.url ? <a className="border border-[var(--border)] px-2.5 py-1 text-xs font-bold text-[var(--accent-blue)]" href={event.url} rel="noreferrer" target="_blank">Official page</a> : null}
+        <button className="border border-[var(--border)] px-2.5 py-1 text-xs font-bold text-[var(--accent-indigo)]" onClick={() => setPage(event.page)} type="button">Open</button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <Panel className="p-5">
+        <div className="heading text-2xl font-bold text-[var(--text-primary)]">Deadline Timeline</div>
+        <p className="mt-1 max-w-3xl text-sm text-[var(--text-secondary)]">Every date from forms, scholarships, applications, referees and tasks, by month. Dates marked Expected on the forms page are projections from last cycle; confirm them on the official page.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Metric label="Next 30 days" value={String(next30)} />
+          <Metric label="Next 90 days" value={String(next90)} />
+          <Metric label="Overdue tasks" value={String(overdue.length)} />
+          <Metric label="Next deadline" value={nextDeadline ? formatIstDate(nextDeadline.event.date) : "None"} />
+        </div>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Filter label="Intake route" value={route} options={["all", "september", "february"]} onChange={setRoute} />
+          <Filter label="Type" value={kind} options={Object.keys(timelineKindFilters)} onChange={setKind} />
+          <Filter label="Finished items" value={showDone} options={["hide finished", "show finished"]} onChange={setShowDone} />
+        </div>
+      </Panel>
+
+      {overdue.length ? (
+        <Panel className="p-5">
+          <SectionTitle title={`Overdue (${overdue.length})`} className="text-[var(--accent-red)]" />
+          {overdue.map(renderRow)}
+        </Panel>
+      ) : null}
+
+      {months.length ? months.map((month) => (
+        <Panel className="p-5" key={month.label}>
+          <SectionTitle title={`${month.label} (${month.items.length})`} />
+          {month.items.map(renderRow)}
+        </Panel>
+      )) : (
+        <Panel className="p-5">
+          <p className="text-sm text-[var(--text-secondary)]">Nothing dated matches these filters.</p>
+          <button className="mt-3 bg-[var(--accent-indigo)] px-4 py-2 text-sm font-bold text-white" onClick={() => setPage("forms")} type="button">Add first entry on Forms To Fill</button>
+        </Panel>
+      )}
+    </div>
+  );
+}
+
 const pageTitles: Record<PageKey, string> = {
   guide: "Start Here",
   dashboard: "Live Dashboard",
+  timeline: "Deadline Timeline",
   forms: "Forms To Fill",
   profile: "My Profile",
   universities: "Target Colleges",
@@ -3620,6 +3891,7 @@ function CurrentPage() {
   const page = useUiStore((state) => state.page);
   if (page === "guide") return <StartHerePage />;
   if (page === "dashboard") return <Dashboard />;
+  if (page === "timeline") return <DeadlineTimelinePage />;
   if (page === "forms") return <ApplicationFormsPage />;
   if (page === "universities") return <UniversitiesPage />;
   if (page === "profile") return <ProfilePage />;

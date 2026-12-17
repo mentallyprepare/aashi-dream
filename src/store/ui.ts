@@ -3,6 +3,7 @@ import { create } from "zustand";
 export type PageKey =
   | "guide"
   | "dashboard"
+  | "timeline"
   | "forms"
   | "profile"
   | "universities"
