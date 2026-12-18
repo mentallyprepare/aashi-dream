@@ -1,6 +1,9 @@
 import { create } from "zustand";
 
 export type PageKey =
+  | "today"
+  | "proof"
+  | "funding"
   | "guide"
   | "dashboard"
   | "timeline"
@@ -33,7 +36,7 @@ type UiState = {
 };
 
 export const useUiStore = create<UiState>((set) => ({
-  page: "guide",
+  page: "today",
   collapsed: false,
   setPage: (page) => set({ page }),
   toggleCollapsed: () => set((state) => ({ collapsed: !state.collapsed })),

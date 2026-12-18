@@ -8,7 +8,9 @@
   FileText,
   FlaskConical,
   GraduationCap,
+  Home,
   LayoutDashboard,
+  ChevronDown,
   MessageSquareText,
   Network,
   Library,
@@ -331,7 +333,7 @@ function universityRequirementChips(university: University) {
   return [
     { label: "IELTS", value: `${university.ieltsMin}+`, tone: "info" },
     { label: "GRE", value: university.greRequired ? `${university.greMin ?? 320}+ / verify` : "verify optional", tone: university.greRequired ? "warn" : "good" },
-    { label: "Admission Fit Index", value: university.acceptanceRate ? `${university.acceptanceRate}% modelled` : "verify", tone: university.acceptanceDifficulty === "reach" ? "risk" : university.acceptanceDifficulty === "target" ? "warn" : "good" },
+    { label: "Acceptance rate", value: university.acceptanceRate ? `~${university.acceptanceRate}% (estimate)` : "verify", tone: university.acceptanceDifficulty === "reach" ? "risk" : university.acceptanceDifficulty === "target" ? "warn" : "good" },
     { label: "Source", value: knownOfficialLinks ? "official link" : "verify page", tone: knownOfficialLinks ? "good" : "risk" },
     { label: university.country === "USA" ? "OPT/STEM" : "Visa", value: university.country === "USA" ? (university.stemDesignation ? "STEM likely" : "verify") : `${university.workVisaYears} yr route`, tone: university.country === "USA" && !university.stemDesignation ? "warn" : "info" },
   ];
@@ -400,16 +402,39 @@ function universityStrategy(university: University) {
   };
 }
 
-const navGroups: Array<{ title: string; items: Array<{ key: PageKey; label: string; icon: React.ElementType }> }> = [
-  { title: "Start", items: [{ key: "guide", label: "Start Here", icon: Target }, { key: "dashboard", label: "Live Dashboard", icon: LayoutDashboard }, { key: "timeline", label: "Deadline Timeline", icon: CalendarDays }, { key: "forms", label: "Forms To Fill", icon: BookOpen }, { key: "profile", label: "My Profile", icon: CircleUserRound }] },
-  { title: "Colleges", items: [{ key: "universities", label: "Target Colleges", icon: GraduationCap }, { key: "shortlist", label: "Shortlist Board", icon: Target }, { key: "people", label: "Faculty CRM", icon: UsersRound }] },
-  { title: "Proof", items: [{ key: "ielts", label: "Tests", icon: BarChart3 }, { key: "research", label: "Research", icon: FlaskConical }, { key: "sops", label: "SOP", icon: FileText }, { key: "lors", label: "LORs", icon: MessageSquareText }] },
-  { title: "Apply", items: [{ key: "applications", label: "Applications", icon: BookOpen }, { key: "scholarships", label: "Scholarships", icon: Trophy }, { key: "visas", label: "Visa", icon: Plane }] },
-  { title: "Career", items: [{ key: "careers", label: "Career Paths", icon: BriefcaseBusiness }, { key: "portfolio", label: "Portfolio", icon: ShieldCheck }, { key: "opportunities", label: "Internships", icon: Radar }] },
-  { title: "AI", items: [{ key: "sources", label: "Sources", icon: Library }, { key: "delta", label: "Profile Delta", icon: Sigma }, { key: "advisor", label: "AI Advisor", icon: Sparkles }, { key: "top1", label: "Top 1%", icon: ScrollText }, { key: "life", label: "Life Simulator", icon: Network }] },
+type NavItem = { key: PageKey; label: string; icon: React.ElementType };
+const primaryNav: NavItem[] = [
+  { key: "today", label: "Today", icon: Home },
+  { key: "timeline", label: "Timeline", icon: CalendarDays },
+  { key: "forms", label: "Forms", icon: BookOpen },
+  { key: "universities", label: "Colleges", icon: GraduationCap },
+  { key: "applications", label: "Applications", icon: Target },
+  { key: "proof", label: "Proof", icon: FileText },
+  { key: "funding", label: "Scholarships & Visa", icon: Trophy },
+  { key: "profile", label: "Profile", icon: CircleUserRound },
 ];
-
-const flatNavItems = navGroups.flatMap((group) => group.items);
+const moreNav: NavItem[] = [
+  { key: "people", label: "Faculty contacts", icon: UsersRound },
+  { key: "careers", label: "Career paths", icon: BriefcaseBusiness },
+  { key: "portfolio", label: "Portfolio", icon: ShieldCheck },
+  { key: "opportunities", label: "Internships", icon: Radar },
+  { key: "sources", label: "Sources", icon: Library },
+  { key: "delta", label: "Profile gaps", icon: Sigma },
+];
+// Shown only when the server reports an OpenAI key.
+const aiNav: NavItem[] = [
+  { key: "advisor", label: "AI Advisor", icon: Sparkles },
+  { key: "top1", label: "Top 1%", icon: ScrollText },
+  { key: "life", label: "Life Simulator", icon: Network },
+];
+function useAiEnabled() {
+  const { data } = useQuery({ queryKey: ["api-health"], queryFn: () => apiGet<{ ai?: boolean }>("/api/health"), staleTime: 300_000, retry: false });
+  return Boolean(data?.ai);
+}
+function useSecondaryNav() {
+  const aiEnabled = useAiEnabled();
+  return aiEnabled ? [...moreNav, ...aiNav] : moreNav;
+}
 const lockedPages = new Set<PageKey>();
 
 type PartnerTheme = {
@@ -480,29 +505,6 @@ function QueryErrorState({ title, error, onRetry }: { title: string; error: unkn
         </button>
       )}
     </Panel>
-  );
-}
-
-function ProductStatus() {
-  const { data, isError } = useQuery({
-    queryKey: ["api-health"],
-    queryFn: () => apiGet<{ today: string; displayTime: string }>("/api/health"),
-    refetchInterval: 30_000,
-    retry: false,
-  });
-  return (
-    <div className={`inline-flex items-center gap-2 border px-3 py-1.5 text-xs font-bold ${isError ? "border-[var(--accent-red)] text-[var(--accent-red)]" : "border-[var(--border)] text-[var(--accent-emerald)]"}`}>
-      <span className={`h-2 w-2 rounded-full ${isError ? "bg-[var(--accent-red)]" : "bg-[var(--accent-emerald)]"}`} />
-      {isError ? "API offline" : `Live | ${data?.displayTime ?? "syncing"}`}
-    </div>
-  );
-}
-
-function TrustBadge() {
-  return (
-    <span className="inline-flex items-center gap-2 border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--accent-indigo)]">
-      Personal AI Core v1.0 <span className="text-[#22c55e]">●</span> All Modules Active
-    </span>
   );
 }
 
@@ -990,18 +992,43 @@ function PrintedReportHeader({ brand }: { brand: BrandState }) {
           <BrandMark brand={brand} />
           <div>
             <div className="heading text-2xl font-bold text-[var(--accent-indigo)]">{brand.brandName}</div>
-            <div className="mono mt-1 text-[10px] uppercase text-[var(--text-secondary)]">Official Diagnostic Report | {formatIstDateTime()}</div>
+            <div className="mono mt-1 text-[10px] uppercase text-[var(--text-secondary)]">Printed {formatIstDateTime()}</div>
           </div>
         </div>
-        <TrustBadge />
       </div>
     </div>
   );
 }
 
+function NavButton({ item, collapsed, onLockedFeature }: { item: NavItem; collapsed: boolean; onLockedFeature: (feature: string) => void }) {
+  const { page, setPage } = useUiStore();
+  const Icon = item.icon;
+  const active = navKeyOf(page) === item.key;
+  const locked = lockedPages.has(item.key);
+  return (
+    <button
+      aria-label={locked ? `${item.label} premium feature` : item.label}
+      className={`nav-item ${locked ? "locked" : ""} flex h-10 w-full items-center gap-3 px-3 text-left text-sm transition rounded-2xl ${
+        active ? "bg-[var(--accent-indigo)] text-white font-bold" : "text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--accent-indigo)] font-semibold"
+      }`}
+      onClick={() => {
+        if (locked) onLockedFeature(item.label);
+        else setPage(item.key);
+      }}
+      type="button"
+    >
+      <Icon className="h-5 w-5 shrink-0" />
+      {!collapsed && <span className="truncate">{item.label}</span>}
+    </button>
+  );
+}
+
 function Sidebar({ onLockedFeature }: { onLockedFeature: (feature: string) => void }) {
-  const { page, setPage, collapsed, toggleCollapsed } = useUiStore();
+  const { page, collapsed, toggleCollapsed } = useUiStore();
   const brand = usePartnerBrand();
+  const secondaryNav = useSecondaryNav();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const showMore = moreOpen || secondaryNav.some((item) => item.key === navKeyOf(page));
   return (
     <aside className={`sidebar ${collapsed ? "w-16" : "w-60"} fixed inset-y-0 left-0 z-20 hidden border-r-2 border-[var(--border)] bg-[var(--bg-primary)] transition-all rounded-r-3xl md:block`}>
       <div className="flex h-16 items-center justify-between border-b-2 border-[var(--border)] px-4">
@@ -1019,273 +1046,24 @@ function Sidebar({ onLockedFeature }: { onLockedFeature: (feature: string) => vo
         </button>
       </div>
       <nav className="h-[calc(100vh-4rem)] overflow-y-auto px-2 py-4">
-        {navGroups.map((group) => (
-          <div className="mb-5" key={group.title}>
-            {!collapsed && <div className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">{group.title}</div>}
-            <div className="space-y-1">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = page === item.key;
-                const locked = lockedPages.has(item.key);
-                return (
-                  <button
-                    aria-label={locked ? `${item.label} premium feature` : item.label}
-                    className={`nav-item ${locked ? "locked" : ""} flex h-10 w-full items-center gap-3 px-3 text-left text-sm transition rounded-2xl ${
-                      active ? "bg-[var(--accent-indigo)] text-white font-bold" : "text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--accent-indigo)] font-semibold"
-                    }`}
-                    key={item.key}
-                    onClick={() => {
-                      if (locked) onLockedFeature(item.label);
-                      else setPage(item.key);
-                    }}
-                    type="button"
-                  >
-                    <Icon className="h-5 w-5 shrink-0" />
-                    {!collapsed && <span>{item.label}</span>}
-                  </button>
-                );
-              })}
-            </div>
+        <div className="space-y-1">
+          {primaryNav.map((item) => <NavButton collapsed={collapsed} item={item} key={item.key} onLockedFeature={onLockedFeature} />)}
+        </div>
+        <button
+          className="mt-5 flex h-9 w-full items-center gap-3 px-3 text-left text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)] hover:text-[var(--accent-indigo)]"
+          onClick={() => setMoreOpen(!showMore)}
+          type="button"
+        >
+          <ChevronDown className={`h-4 w-4 shrink-0 transition ${showMore ? "" : "-rotate-90"}`} />
+          {!collapsed && <span>More</span>}
+        </button>
+        {showMore && (
+          <div className="space-y-1">
+            {secondaryNav.map((item) => <NavButton collapsed={collapsed} item={item} key={item.key} onLockedFeature={onLockedFeature} />)}
           </div>
-        ))}
+        )}
       </nav>
     </aside>
-  );
-}
-
-function StartHerePage() {
-  const setPage = useUiStore((state) => state.setPage);
-  const { data: dashboardData, isLoading: dashboardLoading } = useQuery({ queryKey: ["dashboard"], queryFn: () => apiGet<AnyRow>("/api/dashboard/kpis") });
-  const { data: documents = [], isLoading: formsLoading } = useQuery({ queryKey: ["application-forms"], queryFn: () => apiGet<OfficialSource[]>("/api/documents") });
-  const counts = (dashboardData?.counts ?? {}) as AnyRow;
-  const forms = formRowsFromDocuments(documents);
-  const priorityForms = forms
-    .map((row) => ({ row, meta: formMeta(row) }))
-    .map((item) => ({ ...item, live: formLiveStatus(item.meta) }))
-    .filter((item) => item.meta.priority === "P1" && item.live.status !== "closed" && item.live.status !== "not_eligible")
-    .sort((a, b) => a.live.sort - b.live.sort || a.row.title.localeCompare(b.row.title))
-    .slice(0, 5);
-  const guide = [
-    { step: "1", title: "Profile", page: "profile" as PageKey, body: "Keep GPA, November IELTS/GRE plan, UX Researcher internship, both course routes, Mentally Prepare, achievements and research paper updated. Every score depends on this." },
-    { step: "2", title: "Target Colleges", page: "universities" as PageKey, body: "Open a college card for course details, intake size, research fit, requirements, source links and the full roadmap." },
-    { step: "3", title: "Forms To Fill", page: "forms" as PageKey, body: "This is your actual execution list: admission portals, scholarship forms, IELTS, and women leadership programme forms." },
-    { step: "4", title: "Proof", page: "research" as PageKey, body: "Turn the research paper, UX internship, and Mentally Prepare into SOP/LOR-ready proof assets." },
-    { step: "5", title: "Apply", page: "applications" as PageKey, body: "Once a form is real, move it into Applications, Scholarships, LORs, SOP, and Visa so nothing floats in your head." },
-    { step: "6", title: "AI Review", page: "top1" as PageKey, body: "Use Top 1% and Profile Delta only after the data is updated. Then ask: what is the one thing to do today?" },
-  ];
-  const navExplainer = [
-    { group: "Start", use: "Daily home, forms checklist and profile updates.", pages: "Start Here, Live Dashboard, Forms To Fill, My Profile" },
-    { group: "Colleges", use: "Choosing universities and checking course/research fit.", pages: "Target Colleges, Shortlist Board, Faculty CRM" },
-    { group: "Proof", use: "Building admission evidence before you submit.", pages: "Tests, Research, SOP, LORs" },
-    { group: "Apply", use: "Tracking real applications, scholarships and visas.", pages: "Applications, Scholarships, Visa" },
-    { group: "Career", use: "Internships and portfolio proof for UX/product/consumer psychology.", pages: "Career Paths, Portfolio, Internships" },
-    { group: "AI", use: "Source checking, profile gaps and strategic analysis.", pages: "Sources, Profile Delta, AI Advisor, Top 1%, Life Simulator" },
-  ];
-  const counsellingStages = [
-    { stage: "0", title: "Know the profile", decision: "What is your exact story?", action: "Profile, GPA, November IELTS/GRE plan, UX internship, research paper and Mentally Prepare must be current before any AI score is trusted." },
-    { stage: "1", title: "Country + course logic", decision: "Which of your two course routes fits?", action: "Keep Behavioural Science/HCI as P1. Use MSc Marketing or Consumer Analytics as P2 when the curriculum includes consumer research, analytics and product strategy. Generic MBA remains P3." },
-    { stage: "2", title: "Test decision", decision: "GRE, GMAT, IELTS, or waiver?", action: "IELTS is mandatory planning. GRE is P1 only for Penn MBDS and other USA courses requiring it; GMAT/MBA is not the main route now." },
-    { stage: "3", title: "Profile gap repair", decision: "What quality problem blocks admits?", action: "Fix one gap at a time: research submission, IELTS score, statistics proof, SOP story, LOR strength, portfolio case study." },
-    { stage: "4", title: "Shortlist into risk bands", decision: "Ambitious, moderate, safe?", action: "Do not make one dream-only list. Build 2 reach, 3 target, 2 safe choices across UK, USA and Europe." },
-    { stage: "5", title: "Documents + forms", decision: "What can be submitted soon?", action: "Use Forms To Fill as the execution queue. Submit early when portals open; never wait until the deadline week." },
-    { stage: "6", title: "Funding + assistantship", decision: "Scholarship, loan, RA/TA/GA, or family funds?", action: "For USA, track RA/TA/GA emails and professor fit. For UK/Europe, track scholarship forms and admission-first funding rules." },
-    { stage: "7", title: "Offer and visa", decision: "Which admit has best ROI and mobility?", action: "Compare cost, visa, work rights, alumni outcomes, and career fit before paying deposits." },
-  ];
-  const immediateDecisions = [
-    { title: "GRE / GRA confusion", value: "GRE is an exam you are planning for July-August 2027; GA/RA/TA are assistantship roles. For you, IELTS is universal, GRE is USA-specific, RA/TA/GA is funding/networking after shortlist." },
-    { title: "MBA / management routes", value: "MBA or generic management is P3 now. Behavioural Science, HCI/UX Research, Consumer Psychology and Product Psychology stay P1/P2 because they fit your proof." },
-    { title: "Quality problem", value: "The current quality blockers are not ideas; they are evidence. You need a submitted research paper, strong IELTS, one polished UX case study, and two recommenders." },
-    { title: "Second course route", value: "MSc Marketing or Consumer Analytics is now P2. Prioritise courses with consumer behaviour, market research, experimentation, statistics and analytics, not broad generic marketing degrees." },
-  ];
-
-  return (
-    <div className="space-y-4">
-      <Panel className="p-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="mono text-[10px] font-bold uppercase tracking-widest text-[var(--accent-indigo)]">Aashi Dreams Navigation</div>
-            <h2 className="heading mt-2 text-3xl font-bold text-[var(--accent-violet)]">Use this like a calm command center, not a maze.</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-[var(--text-secondary)]">
-              Start with your profile, choose target colleges, fill the right forms, build proof, then track submissions. The AI pages become useful only after the real data is current.
-            </p>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <Metric label="Colleges" value={dashboardLoading ? "..." : String(counts.universities ?? 0)} />
-            <Metric label="Forms" value={formsLoading ? "..." : String(forms.length)} />
-            <Metric label="Scholarships" value={dashboardLoading ? "..." : String(counts.scholarships ?? 0)} />
-          </div>
-        </div>
-      </Panel>
-
-      <Panel className="p-4">
-        <SectionTitle title="Your 6-Step Route" />
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {guide.map((item) => (
-            <button className="border-2 border-[var(--border)] bg-[var(--bg-primary)] p-4 text-left transition hover:border-[var(--accent-indigo)]" key={item.step} onClick={() => setPage(item.page)} type="button">
-              <div className="mono text-[10px] font-bold uppercase text-[var(--accent-indigo)]">Step {item.step}</div>
-              <h3 className="heading mt-1 text-xl font-semibold">{item.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">{item.body}</p>
-              <div className="mt-4 inline-flex border border-[var(--border)] px-3 py-2 text-xs font-bold text-[var(--accent-indigo)]">Open {pageTitles[item.page]}</div>
-            </button>
-          ))}
-        </div>
-      </Panel>
-
-      <Panel className="p-4">
-        <SectionTitle title="Counselling Operating System" />
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {counsellingStages.map((item) => (
-            <div className="border-2 border-[var(--border)] bg-[var(--bg-primary)] p-4" key={item.stage}>
-              <div className="mono text-[10px] font-bold uppercase text-[var(--accent-indigo)]">Stage {item.stage}</div>
-              <h3 className="heading mt-1 text-lg font-semibold">{item.title}</h3>
-              <p className="mt-2 text-xs font-bold uppercase text-[var(--text-secondary)]">{item.decision}</p>
-              <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">{item.action}</p>
-            </div>
-          ))}
-        </div>
-      </Panel>
-
-      <Panel className="p-4">
-        <SectionTitle title="Decision Clarity" />
-        <div className="grid gap-3 md:grid-cols-2">
-          {immediateDecisions.map((item) => (
-            <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-4" key={item.title}>
-              <div className="heading text-lg font-semibold text-[var(--accent-violet)]">{item.title}</div>
-              <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">{item.value}</p>
-            </div>
-          ))}
-        </div>
-      </Panel>
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.85fr_1.15fr]">
-        <Panel className="p-4">
-          <SectionTitle title="Fill These First" />
-          <div className="space-y-2">
-            {priorityForms.length ? priorityForms.map(({ row, meta, live }) => {
-              return (
-                <CompactRow key={row.id ?? row.title} title={row.title} meta={`${live.label} | ${meta.target} | ${meta.deadline}`} value={meta.priority} />
-              );
-            }) : <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-4 text-sm text-[var(--text-secondary)]">Run the forms repair script to load researched form tasks.</div>}
-          </div>
-          <button className="mt-4 bg-[var(--accent-indigo)] px-4 py-2 text-sm font-bold text-white" onClick={() => setPage("forms")} type="button">
-            Open Full Forms Checklist
-          </button>
-        </Panel>
-
-        <Panel className="p-4">
-          <SectionTitle title="Navigation Explanation" />
-          <div className="grid gap-2 md:grid-cols-2">
-            {navExplainer.map((item) => (
-              <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3" key={item.group}>
-                <div className="heading text-lg font-semibold text-[var(--accent-indigo)]">{item.group}</div>
-                <p className="mt-1 text-sm text-[var(--text-secondary)]">{item.use}</p>
-                <div className="mt-2 text-xs font-bold uppercase text-[var(--text-secondary)]">{item.pages}</div>
-              </div>
-            ))}
-          </div>
-        </Panel>
-      </div>
-    </div>
-  );
-}
-
-function Dashboard() {
-  const setPage = useUiStore((state) => state.setPage);
-  const { data, error, isError, isLoading, refetch } = useQuery({ queryKey: ["dashboard"], queryFn: () => apiGet<AnyRow>("/api/dashboard/kpis") });
-  const { data: actionData } = useQuery({ queryKey: ["top-action"], queryFn: () => apiGet<AnyRow>("/api/intelligence/top-action") });
-  const { data: courseIntelligence = [] } = useQuery({ queryKey: ["course-intelligence"], queryFn: () => apiGet<CourseIntelligence[]>("/api/course-intelligence") });
-  if (isLoading) return <div className="p-6 text-[var(--text-secondary)]">Loading command center...</div>;
-  if (isError) return <QueryErrorState title="Dashboard could not load" error={error} onRetry={() => void refetch()} />;
-  const profileRow = (data?.profile ?? {}) as AnyRow;
-  const kpis = (data?.kpis ?? []) as Kpi[];
-  const universityMatches = (data?.universityMatches ?? []) as University[];
-  const behavioralScienceTargets = (data?.behavioralScienceTargets ?? []) as University[];
-  const deadlines = (data?.upcomingDeadlines ?? []) as AnyRow[];
-  const tasks = (data?.thisWeeksTasks ?? []) as AnyRow[];
-  const careers = (data?.careerRecommendations ?? []) as AnyRow[];
-  const scholarships = (data?.scholarshipOpportunities ?? []) as AnyRow[];
-  const counts = (data?.counts ?? {}) as AnyRow;
-  const topAction = actionData?.action as AnyRow | undefined;
-  const researchProgress = (data?.researchProgress ?? {}) as AnyRow;
-  return (
-    <div className="space-y-4">
-      <DashboardHero profile={profileRow} topAction={topAction} counts={counts} onNavigate={setPage} />
-      <ReadinessCommandStrip kpis={kpis} />
-      <CourseStrategyPanel onNavigate={setPage} />
-      {behavioralScienceTargets.length > 0 && <BehavioralScienceTrackPanel targets={behavioralScienceTargets} onNavigate={setPage} />}
-      {courseIntelligence.length > 0 && <CourseIntakeTrackerPanel records={courseIntelligence} universities={behavioralScienceTargets} onNavigate={setPage} />}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_0.55fr]">
-        <DashboardListPanel
-          actionLabel="Explore"
-          emptyText="No university matches found yet. Add universities or run the seed/repair scripts."
-          items={universityMatches.map((uni) => (
-            <CompactRow key={uni.id} title={uni.name} meta={`${uni.country} | ${uni.programName}`} value={`${String((uni as AnyRow).fitScore ?? universityFitScore(uni))}/10`} />
-          ))}
-          onAction={() => setPage("universities")}
-          title="Admission Radar"
-        />
-        <AashiDnaPanel profile={profileRow} kpis={kpis} onNavigate={setPage} />
-      </div>
-      <DiagnosticEnginePanel />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <DashboardListPanel
-          actionLabel="Track"
-          emptyText="No active scholarship deadlines found. Add one scholarship to start the funding radar."
-          items={scholarships.map((item) => <CompactRow key={item.id} title={String(item.name)} meta={`${String(item.country)} | ${String(item.winningProbability)} probability`} value={String(item.deadline)} />)}
-          onAction={() => setPage("scholarships")}
-          title="Scholarship Radar"
-        />
-        <DashboardListPanel
-          actionLabel="Plan"
-          emptyText="No open tasks. Add a task or generate a weekly plan from AI Advisor."
-          items={tasks.map((task) => <CompactRow key={task.id} title={String(task.title)} meta={`${task.category} | ${task.priority}`} value={String(task.status)} />)}
-          onAction={() => setPage("advisor")}
-          title="Execution Queue"
-        />
-        <DashboardListPanel
-          actionLabel="Sources"
-          emptyText="No dated deadlines are currently open."
-          items={deadlines.map((item, index) => <CompactRow key={index} title={String(item.title)} meta={`${item.type} | ${item.status}`} value={String(item.deadline)} />)}
-          onAction={() => setPage("sources")}
-          title="Deadline Radar"
-        />
-      </div>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.75fr_1.25fr]">
-        <Panel className="p-4">
-          <SectionTitle title="Research Core Asset" />
-          <CompactRow title={String(researchProgress.title ?? "No paper")} meta={String(researchProgress.status ?? "empty")} value="Core asset" />
-          <p className="mt-4 text-sm leading-6 text-[var(--text-secondary)]">
-            Aashi should keep turning research into proof: professor outreach, SOP evidence, scholarship essays, and product-career positioning.
-          </p>
-          <button className="mt-4 border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-2 text-sm font-bold text-[var(--accent-indigo)]" onClick={() => setPage("research")} type="button">
-            Strengthen Research
-          </button>
-        </Panel>
-        <Panel className="p-4">
-          <div className="flex items-center justify-between gap-3">
-            <SectionTitle title="Career Compass" />
-            <button className="mb-3 border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--accent-indigo)]" onClick={() => setPage("careers")} type="button">
-              Explore Careers
-            </button>
-          </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {careers.map((career) => (
-              <div className="border-2 border-[var(--border)] bg-[var(--bg-primary)] p-4" key={career.id}>
-                <div className="heading text-lg font-semibold text-[var(--accent-indigo)]">{String(career.title)}</div>
-                <div className="mono mt-3 text-xl font-bold text-[var(--accent-emerald)]">${Number(career.avgSalaryUsd).toLocaleString()}</div>
-                <div className="mt-2 text-xs font-bold uppercase text-[var(--text-secondary)]">{String(career.demandLevel)} demand</div>
-              </div>
-            ))}
-          </div>
-        </Panel>
-      </div>
-      <Panel className="p-4">
-        <SectionTitle title="Full Readiness Metrics" />
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {kpis.map((kpi) => <KpiCard kpi={kpi} key={kpi.label} />)}
-        </div>
-      </Panel>
-      </div>
   );
 }
 
@@ -1306,97 +1084,6 @@ function readDiagnosticDefaults(): DiagnosticInputs {
     acc[slider.key] = Number.isFinite(parsed) ? Math.min(100, Math.max(0, parsed)) : slider.fallback;
     return acc;
   }, {} as DiagnosticInputs);
-}
-
-function DiagnosticEnginePanel() {
-  const [inputs, setInputs] = useState<DiagnosticInputs>(() => readDiagnosticDefaults());
-  useEffect(() => {
-    diagnosticSliders.forEach((slider) => window.localStorage.setItem(`slider_${slider.key}`, String(inputs[slider.key])));
-  }, [inputs]);
-  const overallIndex = Math.round((inputs.academicRigor * 0.4) + (inputs.narrativeCoherence * 0.3) + (inputs.empiricalCredential * 0.2) + (inputs.leadershipVenture * 0.1));
-  const matches = overallIndex > 80
-    ? [
-      { name: "National University of Singapore", chance: Math.min(96, Math.round(overallIndex * 0.95)), type: "Reach" },
-      { name: "University of Oxford", chance: Math.min(92, Math.round(overallIndex * 0.85)), type: "Reach" },
-      { name: "University College London", chance: Math.min(90, Math.round(overallIndex * 0.9)), type: "Target" },
-    ]
-    : [
-      { name: "University of Bath", chance: Math.min(92, Math.round(overallIndex * 1.1)), type: "Target" },
-      { name: "University of Leeds", chance: Math.min(94, Math.round(overallIndex * 1.2)), type: "Target" },
-      { name: "Tilburg University", chance: Math.min(95, Math.round(overallIndex * 1.25)), type: "Safe" },
-    ];
-
-  function updateInput(key: DiagnosticKey, value: number) {
-    setInputs((current) => {
-      const next = { ...current, [key]: value };
-      window.localStorage.setItem(`slider_${key}`, String(value));
-      return next;
-    });
-  }
-
-  return (
-    <Panel className="p-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="mono text-[10px] font-bold uppercase tracking-widest text-[var(--accent-indigo)]">Admissions Probability Index</div>
-          <h2 className="heading mt-1 text-2xl font-semibold">Live Diagnostic Engine</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--text-secondary)]">
-            Calibrated via our proprietary Admissions Probability Index using 2025/2026 historical registries, public programme signals, and profile-readiness weights.
-          </p>
-        </div>
-        <div className="border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2 text-xs font-bold text-[var(--accent-indigo)]">Personal Strategy Mode</div>
-      </div>
-      <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[1.3fr_0.7fr_1fr]">
-        <div className="profile-inputs space-y-4">
-          {diagnosticSliders.map((slider) => (
-            <div key={slider.key}>
-              <div className="flex items-end justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">{slider.label}</div>
-                  <div className="mt-1 text-xs text-[var(--text-secondary)]">{slider.hint}</div>
-                </div>
-                <div className="mono text-lg font-bold text-[var(--accent-indigo)]">{inputs[slider.key]}%</div>
-              </div>
-              <input
-                aria-label={slider.label}
-                className="mt-3 w-full accent-[var(--accent-indigo)]"
-                id={slider.key}
-                max={100}
-                min={0}
-                onChange={(event) => updateInput(slider.key, Number(event.target.value))}
-                onInput={(event) => updateInput(slider.key, Number(event.currentTarget.value))}
-                type="range"
-                value={inputs[slider.key]}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="border-2 border-[var(--border)] bg-[var(--bg-primary)] p-4">
-          <div className="mono text-[10px] uppercase text-[var(--text-secondary)]">Predictive Match Probability</div>
-          <AnimatedKpiValue className="text-[var(--accent-indigo)]" suffix="%" value={overallIndex} />
-          <p className="mt-4 text-sm leading-6 text-[var(--text-secondary)]">
-            Admission Fit Index recalculates instantly as the counselor adjusts profile evidence.
-          </p>
-        </div>
-        <div className="space-y-3">
-          {matches.map((match) => (
-            <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3" key={match.name}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold">{match.name}</div>
-                  <div className="mono mt-1 text-[10px] uppercase text-[var(--text-secondary)]">{match.type} route</div>
-                </div>
-                <div className="mono text-xl font-bold text-[var(--accent-emerald)]">{match.chance}%</div>
-              </div>
-              <div className="mt-3 h-1.5 bg-[var(--bg-tertiary)]">
-                <div className="h-1.5 bg-[var(--accent-indigo)]" style={{ width: `${match.chance}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </Panel>
-  );
 }
 
 function FacultyPage() {
@@ -1599,7 +1286,7 @@ function IeltsHubPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="mono text-[10px] font-bold uppercase tracking-widest text-[var(--accent-indigo)]">Test Strategy</div>
-            <h2 className="heading mt-1 text-2xl font-semibold">First week of November: IELTS for all routes, GRE for selected USA routes.</h2>
+            <h2 className="heading mt-1 text-2xl font-semibold">July–August 2027: IELTS for all routes, GRE for selected USA routes.</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--text-secondary)]">
               Your eight-week plan keeps both tests simple and dyslexia-friendly. IELTS unlocks English requirements; GRE strengthens Penn MBDS and USA programmes that require analytical-test proof.
             </p>
@@ -1611,7 +1298,7 @@ function IeltsHubPage() {
           </div>
         </div>
         <div className="mt-4 grid gap-2 md:grid-cols-3">
-          <CompactRow title="GRE + IELTS booking" meta="First week of November; keep at least 3 days between tests" value="P1" />
+          <CompactRow title="GRE + IELTS booking" meta="July–August 2027; keep at least 3 days between tests" value="P1" />
           <CompactRow title="Main GRE use" meta="Penn MBDS and USA required/recommended routes" value="P1" />
           <CompactRow title="Not main use" meta="LSE/UCL/Warwick/Erasmus unless they explicitly ask" value="P3" />
         </div>
@@ -1785,12 +1472,12 @@ function UniversityDetailModal({ university, onClose, onAdd, isAdding }: { unive
             <button aria-label="Close university detail" className="border border-[var(--border)] px-3 py-2 text-sm font-semibold" onClick={onClose} type="button">Close</button>
           </div>
           <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] p-3 text-sm text-[var(--text-secondary)]">
-            Rank source: QS World University Rankings 2026 where available. Admission Fit Index is calibrated via the proprietary Admissions Probability Index using 2025/2026 historical registries and official programme signals.
+            Rank source: QS World University Rankings 2026 where available. Fit scores are rough estimates from the seeded data, not admission odds.
             <div className="mt-2 flex flex-wrap gap-2">
               <ConfidenceBadge value="official" />
               <span>confirmed from official source</span>
               <ConfidenceBadge value="estimate" />
-              <span>AI-modelled via Admissions Probability Index</span>
+              <span>rough estimate</span>
               <ConfidenceBadge value="verify" />
               <span>must check official page</span>
             </div>
@@ -1801,7 +1488,7 @@ function UniversityDetailModal({ university, onClose, onAdd, isAdding }: { unive
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Metric label="QS 2026 Rank" value={university.qsRanking ? `#${university.qsRanking}` : "Verify"} />
-              <Metric label="Admission Fit Index" value={university.acceptanceRate ? `${university.acceptanceRate}%` : "Verify"} />
+              <Metric label="Acceptance rate (est.)" value={university.acceptanceRate ? `~${university.acceptanceRate}%` : "Verify"} />
               <Metric label="Total Year Cost" value={`$${totalCost.toLocaleString()}`} />
               <Metric label="Anushka Fit" value={`${fit}/10`} />
             </div>
@@ -2093,204 +1780,6 @@ function Metric({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ApplicationFormsPage() {
-  const setPage = useUiStore((state) => state.setPage);
-  const [region, setRegion] = useState("all");
-  const [stage, setStage] = useState("all");
-  const [priority, setPriority] = useState("all");
-  const { data = [], error, isError, isLoading, refetch } = useQuery({ queryKey: ["application-forms"], queryFn: () => apiGet<OfficialSource[]>("/api/documents") });
-  if (isLoading) return <div className="text-[var(--text-secondary)]">Loading researched forms...</div>;
-  if (isError) return <QueryErrorState title="Forms checklist could not load" error={error} onRetry={() => void refetch()} />;
-
-  const forms = formRowsFromDocuments(data);
-  const metas = forms.map((row) => ({ row, meta: formMeta(row) }));
-  const liveItems = metas.map((item) => ({ ...item, live: formLiveStatus(item.meta) }));
-  const regions = ["all", ...Array.from(new Set(liveItems.map((item) => item.meta.region))).sort()];
-  const stages = ["all", ...Array.from(new Set(liveItems.map((item) => item.meta.stage))).sort()];
-  const filtered = liveItems
-    .filter((item) => region === "all" || item.meta.region === region)
-    .filter((item) => stage === "all" || item.meta.stage === stage)
-    .filter((item) => priority === "all" || item.meta.priority === priority);
-  const admissionCount = liveItems.filter((item) => item.meta.stage.toLowerCase().includes("admission")).length;
-  const scholarshipCount = liveItems.filter((item) => item.meta.stage.toLowerCase().includes("scholarship")).length;
-  const leadershipCount = forms.filter((row) => row.type === "leadership_form").length;
-  const openCount = liveItems.filter((item) => item.live.status === "open").length;
-  const openingSoonCount = liveItems.filter((item) => item.live.status === "opening_soon").length;
-  const watchCount = liveItems.filter((item) => item.live.status === "watch").length;
-  const p1Count = liveItems.filter((item) => item.meta.priority === "P1" && item.live.status !== "closed" && item.live.status !== "not_eligible").length;
-  const liveQueue = [...liveItems]
-    .filter((item) => item.live.status === "open" || item.live.status === "opening_soon" || (item.meta.priority === "P1" && item.live.status === "watch"))
-    .sort((a, b) => a.live.sort - b.live.sort || a.row.title.localeCompare(b.row.title))
-    .slice(0, 8);
-  const packet = [
-    "Passport and legal name consistency",
-    "Official Christ transcript and grading/class explanation",
-    "CV: 1 admission version + 1 internship/leadership version",
-    "Master SOP spine: psychology, research, UX, Mentally Prepare, behavioural science",
-    "Research paper abstract + methods summary + submission status",
-    "UX Researcher internship evidence log and portfolio case study",
-    "Two recommender confirmations before portals send reference emails",
-    "IELTS test booking, score report plan, and school-specific minimums",
-    "GRE November score plan and USA programme requirement map",
-    "Funding statement, budget plan, family income proof where needed",
-    "Mentally Prepare proof page: users, interviews, experiments, impact and screenshots",
-  ];
-
-  return (
-    <div className="space-y-4">
-      <Panel className="p-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="mono text-[10px] uppercase text-[var(--accent-indigo)]">Researched Form Checklist</div>
-            <h2 className="heading mt-1 text-2xl font-semibold">What forms should Anushka fill?</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--text-secondary)]">
-              Use this page as the application control list. It separates direct university portals, scholarship forms, IELTS, and leadership/internship opportunities so you do not confuse research with submission.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-            <Metric label="Forms" value={String(forms.length)} />
-            <Metric label="Admission" value={String(admissionCount)} />
-            <Metric label="Scholarship" value={String(scholarshipCount)} />
-            <Metric label="Leadership" value={String(leadershipCount)} />
-          </div>
-        </div>
-      </Panel>
-
-      <Panel className="p-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="mono text-[10px] font-bold uppercase tracking-widest text-[var(--accent-emerald)]">Live Form Watch</div>
-            <h3 className="heading mt-1 text-xl font-semibold">Forms coming out now</h3>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--text-secondary)]">
-              Updated from official pages. Treat Open Now and Opening Soon as the current execution queue; Watch means prepare the packet but wait for the 2028/29 page refresh. Dates marked Expected are projected from the last verified cycle.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-            <Metric label="Open Now" value={String(openCount)} />
-            <Metric label="Opening Soon" value={String(openingSoonCount)} />
-            <Metric label="Watch" value={String(watchCount)} />
-            <Metric label="Active P1" value={String(p1Count)} />
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-1 gap-3 xl:grid-cols-2">
-          {liveQueue.map(({ row, meta, live }) => (
-            <div className="border-2 border-[var(--border)] bg-[var(--bg-primary)] p-4" key={`live-${row.id ?? row.title}`}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <FormStatusBadge status={live.status} />
-                  <h4 className="heading mt-2 text-lg font-semibold">{row.title}</h4>
-                  <p className="mt-1 text-sm text-[var(--text-secondary)]">{meta.target}</p>
-                </div>
-                <div className={`mono border bg-[var(--bg-secondary)] px-3 py-2 text-right text-xs font-bold ${live.tone}`}>
-                  {live.timing}
-                </div>
-              </div>
-              <div className="mt-3 grid gap-2 text-xs text-[var(--text-secondary)] md:grid-cols-2">
-                <div className="border border-[var(--border)] bg-[var(--bg-secondary)] p-2">
-                  <span className="font-bold text-[var(--text-primary)]">Opens:</span> {meta.openDate ? formatIstDate(meta.openDate) : "Not posted"}
-                </div>
-                <div className="border border-[var(--border)] bg-[var(--bg-secondary)] p-2">
-                  <span className="font-bold text-[var(--text-primary)]">Deadline:</span> {meta.deadlineDate ? formatIstDate(meta.deadlineDate) : meta.deadline}
-                </div>
-              </div>
-              <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">{meta.action}</p>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-[var(--text-secondary)]">{meta.sourceConfidence}</span>
-                <a className="border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-2 text-xs font-bold text-[var(--accent-indigo)]" href={row.url ?? "#"} target="_blank" rel="noreferrer">
-                  Open official page
-                </a>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Panel>
-
-      <Panel className="p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <Filter label="Region" value={region} options={regions} onChange={setRegion} />
-          <Filter label="Stage" value={stage} options={stages} onChange={setStage} />
-          <Filter label="Priority" value={priority} options={["all", "P1", "P2", "P3"]} onChange={setPriority} />
-          <button className="border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-2 text-sm font-bold text-[var(--accent-indigo)]" onClick={() => setPage("applications")} type="button">
-            Open Applications
-          </button>
-          <button className="border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-2 text-sm font-bold text-[var(--accent-indigo)]" onClick={() => setPage("scholarships")} type="button">
-            Open Scholarships
-          </button>
-        </div>
-      </Panel>
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr_0.9fr]">
-        <Panel className="p-4">
-          <SectionTitle title="Priority Form Queue" />
-          <div className="space-y-3">
-            {filtered.map(({ row, meta, live }) => (
-              <div className="border-2 border-[var(--border)] bg-[var(--bg-primary)] p-4" key={row.id ?? row.title}>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="mono text-[10px] font-bold uppercase text-[var(--accent-indigo)]">{meta.priority} | {meta.region} | {meta.stage}</div>
-                      <FormStatusBadge status={live.status} />
-                    </div>
-                    <h3 className="heading mt-1 text-xl font-semibold">{row.title}</h3>
-                    <p className="mt-1 text-sm text-[var(--text-secondary)]">{meta.target}</p>
-                  </div>
-                  <div className="border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-2 text-right">
-                    <div className="mono text-[10px] uppercase text-[var(--text-secondary)]">Deadline / cycle</div>
-                    <div className="text-sm font-bold text-[var(--accent-amber)]">{meta.deadline}</div>
-                  </div>
-                </div>
-                <div className="mt-3 grid gap-3 lg:grid-cols-[1fr_0.9fr]">
-                  <div className="space-y-2 text-sm text-[var(--text-secondary)]">
-                    <p><strong className="text-[var(--text-primary)]">Do this:</strong> {meta.action}</p>
-                    <p><strong className="text-[var(--text-primary)]">Why:</strong> {meta.why}</p>
-                    {meta.evidence && <p><strong className="text-[var(--text-primary)]">Use your evidence:</strong> {meta.evidence}</p>}
-                    <p><strong className="text-[var(--text-primary)]">Form status:</strong> {live.label}. {live.timing}. {meta.openDate ? `Opens ${formatIstDate(meta.openDate)}. ` : ""}{meta.deadlineDate ? `Deadline ${formatIstDate(meta.deadlineDate)}.` : ""}</p>
-                    <p><strong className="text-[var(--text-primary)]">Source confidence:</strong> {meta.sourceConfidence}</p>
-                  </div>
-                  <div>
-                    <div className="mono text-[10px] font-bold uppercase text-[var(--text-secondary)]">Documents / fields to prepare</div>
-                    <div className="mt-2 grid gap-2">
-                      {meta.documents.map((doc) => <div className="border border-[var(--border)] bg-[var(--bg-secondary)] p-2 text-xs font-semibold text-[var(--text-secondary)]" key={doc}>{doc}</div>)}
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <a className="border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-2 text-sm font-bold text-[var(--accent-indigo)]" href={row.url ?? "#"} target="_blank" rel="noreferrer">
-                    Open Official Form
-                  </a>
-                  <button className="border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-2 text-sm font-bold text-[var(--text-primary)]" onClick={() => setPage(meta.route)} type="button">
-                    Open {pageTitles[meta.route]}
-                  </button>
-                </div>
-              </div>
-            ))}
-            {filtered.length === 0 && <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-4 text-sm text-[var(--text-secondary)]">No forms match these filters.</div>}
-          </div>
-        </Panel>
-
-        <div className="space-y-4">
-          <Panel className="p-4">
-            <SectionTitle title="Personal Form Packet" />
-            <div className="space-y-2">
-              {packet.map((item, index) => <CompactRow key={item} title={item} meta="Prepare once, reuse everywhere" value={`#${index + 1}`} />)}
-            </div>
-          </Panel>
-
-          <Panel className="p-4">
-            <SectionTitle title="How To Use This Page" />
-            <div className="space-y-2 text-sm text-[var(--text-secondary)]">
-              <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3">P1 means build now. P2 means track and prepare. P3 means useful, but only after the admission core is stable.</div>
-              <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3">For UK and Europe, scholarship forms often require the admission application to be complete first. References can block funding access, so request LORs early.</div>
-              <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3">For USA, funding is not one clean scholarship form. It is programme-level fellowships, assistantships, portfolio strength, and visa/OPT logic.</div>
-              <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3">For leadership programmes, use a tighter CV: research, UX internship, Mentally Prepare, leadership, communication and measurable impact.</div>
-            </div>
-          </Panel>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function ScholarshipTrackerPage() {
   const [country, setCountry] = useState("all");
   const [probability, setProbability] = useState("all");
@@ -2484,7 +1973,7 @@ function OfficialSourcesPage() {
           <div className="space-y-2">
             <CompactRow title="Funding form comes after admission application" meta="GAP unlocks Graduate Financial Support Application" value="LSE" />
             <CompactRow title="One funding form can consider multiple LSE awards" meta="Unless scholarship page says separate application" value="GFSA" />
-            <CompactRow title="Need offer + funding form by deadline" meta="2026/27 deadline was 23 Apr 2026" value="critical" />
+            <CompactRow title="Need offer + funding form by deadline" meta="Check the 2028/29 date on the LSE funding page" value="critical" />
             <CompactRow title="Application incomplete until both references arrive" meta="Ask referees before submitting" value="2 LORs" />
             <CompactRow title="No paid agent-style application materials" meta="LSE expects applicant-completed materials" value="ethics" />
             <CompactRow title="Apply early because rolling admissions close when full" meta="Also protects funding and visa timing" value="early" />
@@ -3741,7 +3230,7 @@ function buildTimelineEvents(input: {
       detail: `${displayStatus(String(row.category))} | ${displayStatus(String(row.status))}`,
       route: timelineRouteOf(title),
       priority: String(row.priority).toUpperCase().startsWith("P") ? String(row.priority).toUpperCase() : "P2",
-      page: "dashboard",
+      page: "today",
       done: ["done", "completed", "complete"].includes(String(row.status)),
     });
   }
@@ -3861,13 +3350,321 @@ function DeadlineTimelinePage() {
   );
 }
 
+// Sub-pages that live as tabs inside a menu item.
+const hubOfPage: Partial<Record<PageKey, PageKey>> = {
+  guide: "today",
+  dashboard: "today",
+  ielts: "proof",
+  research: "proof",
+  sops: "proof",
+  lors: "proof",
+  scholarships: "funding",
+  visas: "funding",
+  shortlist: "applications",
+};
+
+function navKeyOf(page: PageKey): PageKey {
+  return hubOfPage[page] ?? page;
+}
+
+const proofTabs: Array<{ key: PageKey; label: string }> = [
+  { key: "ielts", label: "Tests" },
+  { key: "research", label: "Research" },
+  { key: "sops", label: "SOP" },
+  { key: "lors", label: "References" },
+];
+const fundingTabs: Array<{ key: PageKey; label: string }> = [
+  { key: "scholarships", label: "Scholarships" },
+  { key: "visas", label: "Visa" },
+];
+const applicationTabs: Array<{ key: PageKey; label: string }> = [
+  { key: "applications", label: "Applications" },
+  { key: "shortlist", label: "Shortlist board" },
+];
+
+function HubTabs({ tabs, active }: { tabs: Array<{ key: PageKey; label: string }>; active: PageKey }) {
+  const setPage = useUiStore((state) => state.setPage);
+  return (
+    <div className="mb-4 flex flex-wrap gap-1 border-b-2 border-[var(--border)]">
+      {tabs.map((tab) => (
+        <button
+          className={`-mb-[2px] border-b-2 px-4 py-2 text-sm font-bold transition ${
+            tab.key === active ? "border-[var(--accent-indigo)] text-[var(--accent-indigo)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          }`}
+          key={tab.key}
+          onClick={() => setPage(tab.key)}
+          type="button"
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function formRouteOf(row: OfficialSource, meta: FormMeta): TimelineRoute {
+  const isTest = meta.route === "ielts" || /\b(gre|ielts|toefl)\b/i.test(row.title);
+  return isTest ? "both" : timelineRouteOf(`${row.title} ${meta.cycle}`);
+}
+
+function TodayPage() {
+  const setPage = useUiStore((state) => state.setPage);
+  const queryClient = useQueryClient();
+  const documentsQuery = useQuery({ queryKey: ["application-forms"], queryFn: () => apiGet<OfficialSource[]>("/api/documents") });
+  const scholarshipsQuery = useQuery({ queryKey: ["scholarships"], queryFn: () => apiGet<Scholarship[]>("/api/scholarships") });
+  const applicationsQuery = useQuery({ queryKey: ["applications"], queryFn: () => apiGet<AnyRow[]>("/api/applications") });
+  const lorsQuery = useQuery({ queryKey: ["lors"], queryFn: () => apiGet<AnyRow[]>("/api/lors") });
+  const tasksQuery = useQuery({ queryKey: ["tasks"], queryFn: () => apiGet<AnyRow[]>("/api/tasks") });
+  const universitiesQuery = useQuery({ queryKey: ["universities"], queryFn: () => apiGet<University[]>("/api/universities") });
+  const sopsQuery = useQuery({ queryKey: ["sops"], queryFn: () => apiGet<AnyRow[]>("/api/sops") });
+  const ieltsQuery = useQuery({ queryKey: ["ielts"], queryFn: () => apiGet<AnyRow[]>("/api/ielts") });
+  const taskMutation = useMutation({
+    mutationFn: (id: number) => apiPut(`/api/tasks/${id}`, { status: "done" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+  });
+  const queries = [documentsQuery, scholarshipsQuery, applicationsQuery, lorsQuery, tasksQuery, universitiesQuery, sopsQuery, ieltsQuery];
+
+  if (queries.some((query) => query.isLoading)) return <div className="text-[var(--text-secondary)]">Loading...</div>;
+  const failed = queries.find((query) => query.isError);
+  if (failed) return <QueryErrorState title="Today could not load" error={failed.error} onRetry={() => queries.forEach((query) => void query.refetch())} />;
+
+  const applications = applicationsQuery.data ?? [];
+  const lors = lorsQuery.data ?? [];
+  const tasks = tasksQuery.data ?? [];
+  const sops = sopsQuery.data ?? [];
+  const ielts = ieltsQuery.data ?? [];
+  const events = buildTimelineEvents({
+    documents: documentsQuery.data ?? [],
+    scholarships: scholarshipsQuery.data ?? [],
+    applications,
+    lors,
+    tasks,
+    universities: universitiesQuery.data ?? [],
+  });
+
+  const deadlineKinds: TimelineKind[] = ["form_deadline", "scholarship", "application", "referee"];
+  const upcoming = events
+    .map((event) => ({ event, days: daysUntil(event.date) }))
+    .filter(({ event, days }) => !event.done && days !== null && days >= 0 && deadlineKinds.includes(event.kind));
+  const nextFive = upcoming.slice(0, 5);
+  const nextFor = (route: TimelineRoute) => upcoming.find(({ event }) => event.route === route);
+
+  const isDone = (row: AnyRow) => ["done", "completed", "complete"].includes(String(row.status));
+  const monthTasks = tasks
+    .filter((row) => !isDone(row) && row.dueDate)
+    .map((row) => ({ row, days: daysUntil(String(row.dueDate)) }))
+    .filter(({ days }) => days !== null && days <= 31)
+    .sort((a, b) => (a.days ?? 0) - (b.days ?? 0));
+
+  const submitted = applications.filter((row) => applicationStatuses.indexOf(String(row.status)) >= applicationStatuses.indexOf("applied")).length;
+  const asked = lors.filter((row) => String(row.status) !== "not_requested").length;
+  const finalSops = sops.filter((row) => String(row.status) === "final").length;
+  const bestIelts = Math.max(0, ...ielts.map((row) => Number(row.overall) || 0));
+
+  const decision = tasks.find((row) => /september vs february/i.test(String(row.title)));
+  const decisionDays = decision?.dueDate ? daysUntil(String(decision.dueDate)) : null;
+  const sepNext = nextFor("sep");
+  const febNext = nextFor("feb");
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metric label="Applications submitted" value={`${submitted} / ${applications.length}`} />
+        <Metric label="Referees asked" value={`${asked} / ${lors.length}`} />
+        <Metric label="SOPs final" value={`${finalSops} / ${sops.length}`} />
+        <Metric label="IELTS best (target 7.5)" value={bestIelts ? String(bestIelts) : "Not taken"} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+        <Panel className="p-4">
+          <div className="flex items-center justify-between">
+            <SectionTitle title="Next 5 deadlines" />
+            <button className="text-xs font-bold text-[var(--accent-indigo)]" onClick={() => setPage("timeline")} type="button">Full timeline</button>
+          </div>
+          <div className="divide-y divide-[var(--border)] border border-[var(--border)]">
+            {nextFive.map(({ event, days }) => (
+              <button className="flex w-full items-center gap-3 bg-[var(--bg-primary)] px-3 py-2.5 text-left hover:bg-[var(--bg-tertiary)]" key={event.key} onClick={() => setPage(event.page)} type="button">
+                <span className={`mono w-16 shrink-0 text-xs font-bold ${timelineDaysTone(days, false)}`}>{timelineDaysLabel(days)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{event.title}</span>
+                  <span className="block truncate text-xs text-[var(--text-secondary)]">{timelineKindLabels[event.kind]} · {formatIstDate(event.date)}</span>
+                </span>
+                <span className="mono shrink-0 text-[10px] uppercase text-[var(--text-secondary)]">{event.route === "both" ? "Both" : event.route === "sep" ? "Sep" : "Feb"}</span>
+              </button>
+            ))}
+            {nextFive.length === 0 && (
+              <div className="flex items-center justify-between bg-[var(--bg-primary)] p-3 text-sm text-[var(--text-secondary)]">
+                No upcoming deadlines.
+                <button className="font-bold text-[var(--accent-indigo)]" onClick={() => setPage("forms")} type="button">Add first entry</button>
+              </div>
+            )}
+          </div>
+        </Panel>
+
+        <Panel className="p-4">
+          <SectionTitle title="September or February?" />
+          <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3">
+            <div className="text-sm font-semibold">
+              {!decision ? "No decision task yet" : isDone(decision) ? "Decided" : "Not decided yet"}
+            </div>
+            {decision && !isDone(decision) && Boolean(decision.dueDate) && (
+              <div className={`mono mt-1 text-xs ${timelineDaysTone(decisionDays, false)}`}>Decide by {formatIstDate(String(decision.dueDate))} ({timelineDaysLabel(decisionDays)})</div>
+            )}
+          </div>
+          <div className="mt-3 grid gap-2">
+            <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3">
+              <div className="mono text-[10px] font-bold uppercase text-[var(--accent-indigo)]">September 2028 · main</div>
+              <div className="mt-1 truncate text-sm">{sepNext ? sepNext.event.title : "No dated deadline yet"}</div>
+              {sepNext && <div className="mono text-xs text-[var(--text-secondary)]">First deadline {formatIstDate(sepNext.event.date)}</div>}
+            </div>
+            <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3">
+              <div className="mono text-[10px] font-bold uppercase text-[var(--accent-amber)]">February 2028 · backup</div>
+              <div className="mt-1 truncate text-sm">{febNext ? febNext.event.title : "No dated deadline yet"}</div>
+              {febNext && <div className="mono text-xs text-[var(--text-secondary)]">First deadline {formatIstDate(febNext.event.date)}</div>}
+            </div>
+          </div>
+        </Panel>
+      </div>
+
+      <Panel className="p-4">
+        <SectionTitle title="Tasks due this month" />
+        <div className="divide-y divide-[var(--border)] border border-[var(--border)]">
+          {monthTasks.map(({ row, days }) => (
+            <div className="flex items-center gap-3 bg-[var(--bg-primary)] px-3 py-2.5" key={String(row.id)}>
+              <span className={`mono w-16 shrink-0 text-xs font-bold ${timelineDaysTone(days, false)}`}>{timelineDaysLabel(days)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{String(row.title)}</span>
+                <span className="block truncate text-xs text-[var(--text-secondary)]">{displayStatus(String(row.category))} · {String(row.priority).toUpperCase()}</span>
+              </span>
+              <button
+                className="shrink-0 border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1 text-xs font-bold text-[var(--accent-emerald)] disabled:opacity-50"
+                disabled={taskMutation.isPending}
+                onClick={() => row.id && taskMutation.mutate(row.id)}
+                type="button"
+              >
+                Done
+              </button>
+            </div>
+          ))}
+          {monthTasks.length === 0 && <div className="bg-[var(--bg-primary)] p-3 text-sm text-[var(--text-secondary)]">Nothing due in the next month.</div>}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function FormsPage() {
+  const setPage = useUiStore((state) => state.setPage);
+  const [show, setShow] = useState("to do");
+  const [route, setRoute] = useState("all");
+  const [region, setRegion] = useState("all");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const { data = [], error, isError, isLoading, refetch } = useQuery({ queryKey: ["application-forms"], queryFn: () => apiGet<OfficialSource[]>("/api/documents") });
+  if (isLoading) return <div className="text-[var(--text-secondary)]">Loading forms...</div>;
+  if (isError) return <QueryErrorState title="Forms could not load" error={error} onRetry={() => void refetch()} />;
+
+  const items = formRowsFromDocuments(data).map((row) => {
+    const meta = formMeta(row);
+    return { row, meta, live: formLiveStatus(meta), route: formRouteOf(row, meta) };
+  });
+  const isToDo = (item: (typeof items)[number]) =>
+    item.live.status === "open" || item.live.status === "opening_soon" || (item.meta.priority === "P1" && item.live.status === "watch");
+  const regions = ["all", ...Array.from(new Set(items.map((item) => item.meta.region))).sort()];
+  const wanted = route === "september" ? "sep" : route === "february" ? "feb" : "all";
+  const visible = items
+    .filter((item) => (show === "to do" ? isToDo(item) : show === "closed" ? item.live.status === "closed" || item.live.status === "not_eligible" : true))
+    .filter((item) => wanted === "all" || item.route === wanted || item.route === "both")
+    .filter((item) => region === "all" || item.meta.region === region)
+    .sort((a, b) => a.live.sort - b.live.sort || a.row.title.localeCompare(b.row.title));
+  const count = (status: FormAvailability) => items.filter((item) => item.live.status === status).length;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metric label="Open now" value={String(count("open"))} />
+        <Metric label="Opening soon" value={String(count("opening_soon"))} />
+        <Metric label="Watching" value={String(count("watch"))} />
+        <Metric label="All forms" value={String(items.length)} />
+      </div>
+
+      <Panel className="p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <Filter label="Show" value={show} options={["to do", "all", "closed"]} onChange={setShow} />
+          <Filter label="Intake" value={route} options={["all", "september", "february"]} onChange={setRoute} />
+          <Filter label="Region" value={region} options={regions} onChange={setRegion} />
+        </div>
+      </Panel>
+
+      <div className="divide-y divide-[var(--border)] border-2 border-[var(--border)] bg-[var(--bg-secondary)]">
+        {visible.map(({ row, meta, live }) => {
+          const id = String(row.id ?? row.title);
+          const open = openId === id;
+          return (
+            <div key={id}>
+              <button className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-[var(--bg-tertiary)]" onClick={() => setOpenId(open ? null : id)} type="button">
+                <span className="w-28 shrink-0"><FormStatusBadge status={live.status} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{row.title}</span>
+                  <span className="block truncate text-xs text-[var(--text-secondary)]">{meta.region} · {meta.stage}</span>
+                </span>
+                <span className="mono hidden w-10 shrink-0 text-xs font-bold text-[var(--text-secondary)] sm:block">{meta.priority}</span>
+                <span className={`mono hidden w-44 shrink-0 text-right text-xs md:block ${live.status === "closed" ? "text-[var(--text-secondary)]" : "text-[var(--text-primary)]"}`}>
+                  {live.status === "opening_soon" && meta.openDate ? `Opens ${formatIstDate(meta.openDate)}` : meta.deadlineDate ? `Due ${formatIstDate(meta.deadlineDate)}` : "No date yet"}
+                </span>
+                <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--text-secondary)] transition ${open ? "rotate-180" : ""}`} />
+              </button>
+              {open && (
+                <div className="grid gap-4 border-t border-[var(--border)] bg-[var(--bg-primary)] p-4 lg:grid-cols-[1fr_0.8fr]">
+                  <div className="space-y-2 text-sm text-[var(--text-secondary)]">
+                    <p className="text-[var(--text-primary)]">{meta.target}</p>
+                    <p><strong className="text-[var(--text-primary)]">Do:</strong> {meta.action}</p>
+                    <p><strong className="text-[var(--text-primary)]">Opens:</strong> {meta.openDate ? formatIstDate(meta.openDate) : "Not posted"} · <strong className="text-[var(--text-primary)]">Deadline:</strong> {meta.deadlineDate ? formatIstDate(meta.deadlineDate) : meta.deadline}</p>
+                    <p className="text-xs">{meta.sourceConfidence}{meta.lastChecked ? ` · checked ${formatIstDate(meta.lastChecked)}` : ""}</p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {row.url && (
+                        <a className="border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--accent-indigo)]" href={row.url} target="_blank" rel="noreferrer">
+                          Official page
+                        </a>
+                      )}
+                      <button className="border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)]" onClick={() => setPage(meta.route)} type="button">
+                        Open {pageTitles[navKeyOf(meta.route)] ?? "page"}
+                      </button>
+                    </div>
+                  </div>
+                  {meta.documents.length > 0 && (
+                    <div>
+                      <div className="mono text-[10px] font-bold uppercase text-[var(--text-secondary)]">You need</div>
+                      <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[var(--text-secondary)]">
+                        {meta.documents.map((doc) => <li key={doc}>{doc}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {visible.length === 0 && (
+          <div className="flex items-center justify-between p-4 text-sm text-[var(--text-secondary)]">
+            No forms match these filters.
+            <button className="font-bold text-[var(--accent-indigo)]" onClick={() => setShow("all")} type="button">Show all</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const pageTitles: Record<PageKey, string> = {
+  today: "Today",
+  proof: "Proof",
+  funding: "Scholarships & Visa",
   guide: "Start Here",
   dashboard: "Live Dashboard",
   timeline: "Deadline Timeline",
-  forms: "Forms To Fill",
+  forms: "Forms",
   profile: "My Profile",
-  universities: "Target Colleges",
+  universities: "Colleges",
   shortlist: "Shortlist Board",
   ielts: "Tests: IELTS + GRE",
   research: "Research",
@@ -3889,22 +3686,43 @@ const pageTitles: Record<PageKey, string> = {
 
 function CurrentPage() {
   const page = useUiStore((state) => state.page);
-  if (page === "guide") return <StartHerePage />;
-  if (page === "dashboard") return <Dashboard />;
+  const hub = navKeyOf(page);
+  if (hub === "today") return <TodayPage />;
+  if (hub === "proof") {
+    const tab = page === "proof" ? "ielts" : page;
+    return (
+      <>
+        <HubTabs tabs={proofTabs} active={tab} />
+        {tab === "ielts" && <IeltsHubPage />}
+        {tab === "research" && <ResearchLabPage />}
+        {tab === "sops" && <SopStudioPage />}
+        {tab === "lors" && <LorCommandPage />}
+      </>
+    );
+  }
+  if (hub === "funding") {
+    const tab = page === "funding" ? "scholarships" : page;
+    return (
+      <>
+        <HubTabs tabs={fundingTabs} active={tab} />
+        {tab === "scholarships" ? <ScholarshipTrackerPage /> : <VisaTrackerPage />}
+      </>
+    );
+  }
+  if (hub === "applications") {
+    return (
+      <>
+        <HubTabs tabs={applicationTabs} active={page} />
+        {page === "shortlist" ? <ShortlistPage /> : <ApplicationTrackerPage />}
+      </>
+    );
+  }
   if (page === "timeline") return <DeadlineTimelinePage />;
-  if (page === "forms") return <ApplicationFormsPage />;
+  if (page === "forms") return <FormsPage />;
   if (page === "universities") return <UniversitiesPage />;
   if (page === "profile") return <ProfilePage />;
-  if (page === "shortlist") return <ShortlistPage />;
   if (page === "people") return <FacultyPage />;
   if (page === "delta") return <DeltaPage />;
-  if (page === "research") return <ResearchLabPage />;
-  if (page === "ielts") return <IeltsHubPage />;
-  if (page === "sops") return <SopStudioPage />;
-  if (page === "lors") return <LorCommandPage />;
-  if (page === "applications") return <ApplicationTrackerPage />;
-  if (page === "scholarships") return <ScholarshipTrackerPage />;
-  if (page === "visas") return <VisaTrackerPage />;
   if (page === "portfolio") return <ProductPortfolioPage />;
   if (page === "opportunities") return <OpportunityRadarPage />;
   if (page === "sources") return <OfficialSourcesPage />;
@@ -3918,6 +3736,7 @@ export function App() {
   const { collapsed, page, setPage } = useUiStore();
   const brand = usePartnerBrand();
   const [premiumFeature, setPremiumFeature] = useState<string | null>(null);
+  const mobileNav = [...primaryNav, ...useSecondaryNav()];
   return (
     <div>
       <Sidebar onLockedFeature={setPremiumFeature} />
@@ -3926,24 +3745,17 @@ export function App() {
         <header className="sticky top-0 z-10 border-b-2 border-[var(--border)] bg-[var(--bg-primary)]/90 px-4 py-4 backdrop-blur-md md:px-8 md:py-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="brand-name mono text-[10px] font-bold uppercase tracking-widest text-[var(--accent-indigo)]">{brand.brandName} | Asia/Kolkata | {formatIstDateTime()}</div>
-              <h1 className="heading mt-2 text-3xl font-bold text-[var(--accent-violet)]">{pageTitles[page]}</h1>
+              <div className="mono text-[10px] font-bold uppercase tracking-widest text-[var(--text-secondary)]">{formatIstDate(todayInputDateIst())}</div>
+              <h1 className="heading mt-1 text-2xl font-bold text-[var(--text-primary)]">{pageTitles[navKeyOf(page)]}</h1>
               <PartnerLicenseBanner brand={brand} />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <TrustBadge />
-              <ProductStatus />
-              <button className="print-button border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--accent-indigo)]" onClick={() => window.print()} type="button">
-                Generate My Aashi Report
-              </button>
             </div>
           </div>
           <select
             className="mt-4 w-full border-2 border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-3 text-sm font-bold text-[var(--text-primary)] md:hidden"
-            value={page}
+            value={navKeyOf(page)}
             onChange={(event) => {
               const nextPage = event.target.value as PageKey;
-              const item = flatNavItems.find((navItem) => navItem.key === nextPage);
+              const item = mobileNav.find((navItem) => navItem.key === nextPage);
               if (item && lockedPages.has(item.key)) {
                 setPremiumFeature(item.label);
                 return;
@@ -3951,7 +3763,7 @@ export function App() {
               setPage(nextPage);
             }}
           >
-            {flatNavItems.map((item) => <option key={item.key} value={item.key}>{item.label}{lockedPages.has(item.key) ? " premium" : ""}</option>)}
+            {mobileNav.map((item) => <option key={item.key} value={item.key}>{item.label}{lockedPages.has(item.key) ? " premium" : ""}</option>)}
           </select>
         </header>
         <div className="p-4 md:p-8">

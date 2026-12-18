@@ -69,7 +69,7 @@ app.get("/health", (_request, response) => {
 });
 
 app.get("/api/health", (_request, response) => {
-  response.json({ ok: true, app: "Aashi Dreams", time: nowIso(), today: todayInIst(), timezone: "Asia/Kolkata", displayTime: istDateTimeLabel() });
+  response.json({ ok: true, app: "Aashi Dreams", time: nowIso(), today: todayInIst(), timezone: "Asia/Kolkata", displayTime: istDateTimeLabel(), ai: Boolean(process.env.OPENAI_API_KEY) });
 });
 
 app.use("/api/dashboard", dashboardRouter);

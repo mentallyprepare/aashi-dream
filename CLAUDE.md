@@ -123,7 +123,10 @@ No gradients. No illustrations. No rounded-everything. Sharp, dense, data-rich. 
 ## What Is Built ✅
 - All DB tables + full seed data (60 universities, 30 scholarships, 10 careers, etc.)
 - All CRUD API endpoints
-- Dashboard with KPIs, top action strip, 3-column grid
+- Navigation: 8 main menu items (Today, Timeline, Forms, Colleges, Applications, Proof, Scholarships & Visa, Profile) plus a collapsed "More". AI pages only appear when `/api/health` reports `ai: true` (an `OPENAI_API_KEY` is set)
+- Today (`page === "today"`, the default): next 5 deadlines, tasks due this month, 4 progress numbers, September-vs-February decision status
+- Tab hubs: Proof = Tests / Research / SOP / References; Scholarships & Visa; Applications = Applications / Shortlist board. Old sub-page keys (`ielts`, `lors`, `visas`, ...) still work and open the right tab (`hubOfPage` in App.tsx)
+- Forms (`page === "forms"`): one line per form, click to expand; defaults to open, opening-soon and P1 forms, with intake and region filters
 - Deadline Timeline (`page === "timeline"`): every dated form, scholarship, application, referee and task by month, filterable by September/February route
 - Elite Universities page — filter bar, university cards, detail modal, add to shortlist
 - Profile page — raw data view + notes autosave
