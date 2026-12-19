@@ -1385,6 +1385,7 @@ function UniversitiesPage() {
   const [tier, setTier] = useState("all");
   const [difficulty, setDifficulty] = useState("all");
   const [courseRoute, setCourseRoute] = useState("all");
+  const [sortBy, setSortBy] = useState("best fit");
   const [selected, setSelected] = useState<University | null>(null);
   const queryClient = useQueryClient();
   const { data = [], error, isError, isLoading, refetch } = useQuery({ queryKey: ["universities"], queryFn: () => apiGet<University[]>("/api/universities") });
@@ -1403,7 +1404,12 @@ function UniversitiesPage() {
     && (difficulty === "all" || row.acceptanceDifficulty === difficulty)
     && (courseRoute === "all" || universityCourseRoutes(row).includes(courseRoute as CourseRoute))
   );
-  if (isLoading) return <div className="text-[var(--text-secondary)]">Loading university intelligence...</div>;
+  const sorted = [...filtered].sort((a, b) => {
+    if (sortBy === "QS rank") return (a.qsRanking ?? 9999) - (b.qsRanking ?? 9999);
+    if (sortBy === "lowest cost") return a.tuitionUsd + a.livingCostUsd - (b.tuitionUsd + b.livingCostUsd);
+    return universityFitScore(b) - universityFitScore(a) || (a.qsRanking ?? 9999) - (b.qsRanking ?? 9999);
+  });
+  if (isLoading) return <div className="text-[var(--text-secondary)]">Loading colleges...</div>;
   if (isError) return <QueryErrorState title="Universities could not load" error={error} onRetry={() => void refetch()} />;
   return (
     <div className="space-y-4">
@@ -1411,20 +1417,38 @@ function UniversitiesPage() {
         <Filter label="Course Route" value={courseRoute} options={["all", "behavioural_science", "marketing_consumer_analytics"]} onChange={setCourseRoute} />
         <Filter label="Country" value={country} options={countries} onChange={setCountry} />
         <Filter label="Tier" value={tier} options={["all", "A", "B", "C", "D"]} onChange={setTier} />
-        <Filter label="Difficulty" value={difficulty} options={["all", "reach", "target", "safe"]} onChange={setDifficulty} />
+        <Filter label="Chance" value={difficulty} options={["all", "reach", "target", "safe"]} onChange={setDifficulty} />
+        <Filter label="Sort by" value={sortBy} options={["best fit", "QS rank", "lowest cost"]} onChange={setSortBy} />
+        <div className="mono ml-auto self-end text-xs text-[var(--text-secondary)]">{filtered.length} of {data.length}</div>
       </Panel>
-      <Panel className="p-4">
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3 text-sm text-[var(--text-secondary)]">
-            <strong className="text-[var(--accent-emerald)]">P1 Behavioural Science:</strong> strongest fit for your psychology degree, research paper, UX internship and Mentally Prepare.
-          </div>
-          <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3 text-sm text-[var(--text-secondary)]">
-            <strong className="text-[var(--accent-amber)]">P2 Marketing / Consumer Analytics:</strong> choose programmes with consumer insight and quantitative analytics; build SQL/statistics evidence before applying.
-          </div>
+      <div className="border-2 border-[var(--border)] bg-[var(--bg-secondary)]">
+        <div className="mono hidden items-center gap-3 border-b-2 border-[var(--border)] px-3 py-2 text-[10px] font-bold uppercase text-[var(--text-secondary)] md:flex">
+          <span className="min-w-0 flex-1">College · course</span>
+          <span className="w-14 shrink-0 text-right">QS</span>
+          <span className="w-16 shrink-0 text-center">Chance</span>
+          <span className="w-24 shrink-0 text-right">Cost / year</span>
+          <span className="w-12 shrink-0 text-right">Fit</span>
         </div>
-      </Panel>
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-        {filtered.map((uni) => <UniversityCard key={uni.id} university={uni} onClick={() => setSelected(uni)} />)}
+        <div className="divide-y divide-[var(--border)]">
+          {sorted.map((uni) => (
+            <button className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-[var(--bg-tertiary)]" key={uni.id} onClick={() => setSelected(uni)} type="button">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{uni.name} <span className="font-normal text-[var(--text-secondary)]">· {uni.country}</span></span>
+                <span className="block truncate text-xs text-[var(--text-secondary)]">{uni.programName}</span>
+              </span>
+              <span className="mono hidden w-14 shrink-0 text-right text-xs md:block">{uni.qsRanking ? `#${uni.qsRanking}` : "-"}</span>
+              <span className={`mono hidden w-16 shrink-0 text-center text-[10px] font-bold uppercase md:block ${uni.acceptanceDifficulty === "reach" ? "text-[var(--accent-red)]" : uni.acceptanceDifficulty === "target" ? "text-[var(--accent-amber)]" : "text-[var(--accent-emerald)]"}`}>{uni.acceptanceDifficulty}</span>
+              <span className="mono hidden w-24 shrink-0 text-right text-xs sm:block">${(uni.tuitionUsd + uni.livingCostUsd).toLocaleString("en-US")}</span>
+              <span className="mono w-12 shrink-0 text-right text-sm font-bold text-[var(--accent-indigo)]">{universityFitScore(uni)}</span>
+            </button>
+          ))}
+          {sorted.length === 0 && (
+            <div className="flex items-center justify-between p-4 text-sm text-[var(--text-secondary)]">
+              No colleges match these filters.
+              <button className="font-bold text-[var(--accent-indigo)]" onClick={() => { setCountry("all"); setTier("all"); setDifficulty("all"); setCourseRoute("all"); }} type="button">Clear filters</button>
+            </div>
+          )}
+        </div>
       </div>
       {selected && (
         <UniversityDetailModal

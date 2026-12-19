@@ -128,7 +128,7 @@ No gradients. No illustrations. No rounded-everything. Sharp, dense, data-rich. 
 - Tab hubs: Proof = Tests / Research / SOP / References; Scholarships & Visa; Applications = Applications / Shortlist board. Old sub-page keys (`ielts`, `lors`, `visas`, ...) still work and open the right tab (`hubOfPage` in App.tsx)
 - Forms (`page === "forms"`): one line per form, click to expand; defaults to open, opening-soon and P1 forms, with intake and region filters
 - Deadline Timeline (`page === "timeline"`): every dated form, scholarship, application, referee and task by month, filterable by September/February route
-- Elite Universities page — filter bar, university cards, detail modal, add to shortlist
+- Colleges page — filters, sort (best fit / QS rank / lowest cost), one line per college, click for detail modal + add to shortlist
 - Profile page — raw data view + notes autosave
 - Faculty Intelligence page — people CRM with status pipeline
 - Profile Delta page — gap analysis vs every university
