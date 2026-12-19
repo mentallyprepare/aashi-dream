@@ -12,6 +12,7 @@ import "./db/repair-forms-checklist.js";
 import "./db/repair-gre-planning.js";
 import "./db/repair-study-plan.js";
 import "./db/repair-target-cycle.js";
+import "./db/repair-application-deadlines.js";
 import dashboardRouter from "./routes/dashboard.js";
 import aiRouter from "./routes/ai.js";
 import intelligenceRouter from "./routes/intelligence.js";

@@ -2788,14 +2788,24 @@ function universityFormAliases(name: string) {
   return aliases;
 }
 
-function admissionFormFor(university: University | undefined, documents: OfficialSource[]) {
+const programmeStopWords = new Set(["master", "masters", "master's", "science", "sciences", "studies", "programme", "program", "applied", "and", "the", "with"]);
+
+function programmeWords(text: string) {
+  return text.toLowerCase().replace(/behavioral/g, "behavioural").split(/[^a-z']+/).filter((word) => word.length > 3 && !programmeStopWords.has(word));
+}
+
+function admissionFormFor(university: University | undefined, documents: OfficialSource[], program = "") {
   if (!university) return undefined;
   const aliases = universityFormAliases(university.name);
+  const wanted = programmeWords(program);
   return formRowsFromDocuments(documents)
     .filter((row) => row.type === "application_form" && !/scholarship|financial|studentship/i.test(row.title))
     .find((row) => {
       const text = `${row.title} ${formMeta(row).target}`.toLowerCase();
-      return aliases.some((alias) => text.startsWith(alias) || text.includes(alias));
+      if (!aliases.some((alias) => text.startsWith(alias) || text.includes(alias))) return false;
+      // Same college is not enough: the form must be for this course (UCL has several).
+      const formWords = new Set(programmeWords(text));
+      return wanted.length === 0 || wanted.some((word) => formWords.has(word));
     });
 }
 
@@ -2991,7 +3001,7 @@ function ApplicationTrackerPage() {
   const bestIelts = Math.max(0, ...(ieltsQuery.data ?? []).map((row) => Number(row.overall) || 0));
   const rows = applications.map((row) => {
     const university = universityById(universities, row.universityId);
-    const form = admissionFormFor(university, documents);
+    const form = admissionFormFor(university, documents, String(row.program));
     const officialDeadline = form ? formMeta(form).deadlineDate : undefined;
     return { row, university, form, sortDate: String(row.deadline ?? "") || officialDeadline || "9999" };
   });
