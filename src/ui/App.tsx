@@ -2771,58 +2771,312 @@ function LorCommandPage() {
   );
 }
 
+// Names that official form titles use for a college ("UPenn", "LSE", ...).
+function universityFormAliases(name: string) {
+  const lower = name.toLowerCase();
+  const aliases = [lower];
+  if (lower.includes("pennsylvania")) aliases.push("upenn", "penn ");
+  if (lower.includes("london school of economics")) aliases.push("lse ");
+  if (lower === "ucl" || lower.includes("university college london")) aliases.push("ucl ");
+  if (lower.includes("carnegie mellon")) aliases.push("cmu ");
+  if (lower.includes("erasmus")) aliases.push("erasmus ");
+  if (lower.includes("warwick")) aliases.push("warwick ");
+  if (lower.includes("new york university")) aliases.push("nyu ");
+  if (lower.includes("leiden")) aliases.push("leiden ");
+  if (lower.includes("twente")) aliases.push("twente ");
+  if (lower.includes("toronto")) aliases.push("university of toronto");
+  return aliases;
+}
+
+function admissionFormFor(university: University | undefined, documents: OfficialSource[]) {
+  if (!university) return undefined;
+  const aliases = universityFormAliases(university.name);
+  return formRowsFromDocuments(documents)
+    .filter((row) => row.type === "application_form" && !/scholarship|financial|studentship/i.test(row.title))
+    .find((row) => {
+      const text = `${row.title} ${formMeta(row).target}`.toLowerCase();
+      return aliases.some((alias) => text.startsWith(alias) || text.includes(alias));
+    });
+}
+
+type ChecklistItem = { label: string; done: boolean; detail: string; page?: PageKey };
+
+function ApplicationRow({ row, university, form, sops, lors, bestIelts, open, onToggle }: {
+  row: AnyRow;
+  university: University | undefined;
+  form: OfficialSource | undefined;
+  sops: AnyRow[];
+  lors: AnyRow[];
+  bestIelts: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const setPage = useUiStore((state) => state.setPage);
+  const queryClient = useQueryClient();
+  const [notes, setNotes] = useState(String(row.notes ?? ""));
+  const save = useMutation({
+    mutationFn: (body: AnyRow) => apiPut(`/api/applications/${row.id}`, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["applications"] }),
+  });
+  useEffect(() => {
+    if (notes === String(row.notes ?? "")) return;
+    const timer = window.setTimeout(() => save.mutate({ notes }), 500);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notes]);
+
+  const status = String(row.status);
+  const submitted = applicationStatuses.indexOf(status) >= applicationStatuses.indexOf("applied");
+  const meta = form ? formMeta(form) : undefined;
+  const live = meta ? formLiveStatus(meta) : undefined;
+  const officialDeadline = meta?.deadlineDate;
+  const deadline = String(row.deadline ?? "") || officialDeadline || "";
+  const days = deadline ? daysUntil(deadline) : null;
+  const courseSop = sops.find((sop) => Number(sop.targetUniversityId) === Number(row.universityId));
+  const anySop = sops.find((sop) => String(sop.type).includes("master") || String(sop.type) === "sop");
+  const asked = lors.filter((lor) => String(lor.status) !== "not_requested").length;
+  const ieltsMin = university?.ieltsMin ?? 6.5;
+
+  const checklist: ChecklistItem[] = [
+    {
+      label: "Official form found",
+      done: Boolean(form),
+      detail: form ? `${form.title} · ${live?.label ?? ""}` : "No official form saved for this college yet",
+      page: "forms",
+    },
+    {
+      label: "SOP for this course",
+      done: String(courseSop?.status) === "final",
+      detail: courseSop ? `${String(courseSop.title)} · ${displayStatus(String(courseSop.status))}` : anySop ? `Only a general SOP (${displayStatus(String(anySop.status))})` : "Not started",
+      page: "sops",
+    },
+    {
+      label: "2 referees asked",
+      done: asked >= 2,
+      detail: `${asked} of ${Math.max(2, lors.length)} asked`,
+      page: "lors",
+    },
+    {
+      label: `IELTS ${ieltsMin}+`,
+      done: bestIelts >= ieltsMin,
+      detail: bestIelts ? `Best so far ${bestIelts}` : "Not taken yet",
+      page: "ielts",
+    },
+    ...(university?.greRequired ? [{ label: `GRE${university.greMin ? ` ${university.greMin}+` : ""}`, done: false, detail: "Required by this course", page: "ielts" as PageKey }] : []),
+    { label: "Submitted", done: submitted, detail: row.submittedDate ? `On ${formatIstDate(String(row.submittedDate))}` : "Not yet" },
+  ];
+  const doneCount = checklist.filter((item) => item.done).length;
+
+  const changeStatus = (next: string) => {
+    const nowSubmitted = applicationStatuses.indexOf(next) >= applicationStatuses.indexOf("applied");
+    save.mutate({
+      status: next,
+      submittedDate: nowSubmitted ? (row.submittedDate ?? todayInputDateIst()) : null,
+    });
+  };
+
+  return (
+    <div>
+      <div className="flex items-center gap-3 px-3 py-3 hover:bg-[var(--bg-tertiary)]">
+        <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={onToggle} type="button">
+          <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--text-secondary)] transition ${open ? "" : "-rotate-90"}`} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">{university?.name ?? `College #${String(row.universityId)}`} <span className="font-normal text-[var(--text-secondary)]">· {university?.country ?? ""}</span></span>
+            <span className="block truncate text-xs text-[var(--text-secondary)]">{String(row.program)}</span>
+          </span>
+          <span className="hidden w-24 shrink-0 sm:block">
+            <span className="mono block text-right text-xs font-bold">{doneCount}/{checklist.length} ready</span>
+            <span className="mt-1 block h-1 bg-[var(--bg-tertiary)]"><span className="block h-1 bg-[var(--accent-emerald)]" style={{ width: `${(doneCount / checklist.length) * 100}%` }} /></span>
+          </span>
+          <span className="w-28 shrink-0 text-right">
+            <span className="mono block text-xs">{deadline ? formatIstDate(deadline) : "No date"}</span>
+            {!submitted && <span className={`mono block text-[10px] font-bold ${timelineDaysTone(days, false)}`}>{timelineDaysLabel(days)}</span>}
+          </span>
+        </button>
+        <select
+          aria-label="Stage"
+          className="w-32 shrink-0 border border-[var(--border)] bg-[var(--bg-primary)] px-2 py-1.5 text-xs font-bold"
+          disabled={save.isPending}
+          onChange={(event) => changeStatus(event.target.value)}
+          value={status}
+        >
+          {applicationStatuses.map((option) => <option key={option} value={option}>{displayStatus(option)}</option>)}
+        </select>
+      </div>
+      {open && (
+        <div className="grid gap-4 border-t border-[var(--border)] bg-[var(--bg-primary)] p-4 lg:grid-cols-[1fr_0.9fr]">
+          <div>
+            <div className="mono text-[10px] font-bold uppercase text-[var(--text-secondary)]">To submit</div>
+            <div className="mt-2 divide-y divide-[var(--border)] border border-[var(--border)]">
+              {checklist.map((item) => (
+                <div className="flex items-center gap-3 px-3 py-2" key={item.label}>
+                  <span className={`mono w-4 shrink-0 text-sm font-bold ${item.done ? "text-[var(--accent-emerald)]" : "text-[var(--text-secondary)]"}`}>{item.done ? "✓" : "○"}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{item.label}</span>
+                    <span className="block truncate text-xs text-[var(--text-secondary)]">{item.detail}</span>
+                  </span>
+                  {!item.done && item.page && (
+                    <button className="shrink-0 text-xs font-bold text-[var(--accent-indigo)]" onClick={() => setPage(item.page!)} type="button">Open</button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="border border-[var(--border)] p-2">
+                <div className="mono text-[10px] uppercase text-[var(--text-secondary)]">Form opens</div>
+                <div className="mt-1 font-semibold">{meta?.openDate ? formatIstDate(meta.openDate) : "Not posted"}</div>
+              </div>
+              <div className="border border-[var(--border)] p-2">
+                <div className="mono text-[10px] uppercase text-[var(--text-secondary)]">Official deadline</div>
+                <div className="mt-1 font-semibold">{officialDeadline ? formatIstDate(officialDeadline) : meta?.deadline ?? "Not posted"}</div>
+              </div>
+            </div>
+            {officialDeadline && Boolean(row.deadline) && officialDeadline !== String(row.deadline) && !submitted && (
+              <div className="flex items-center justify-between gap-3 border border-[color:rgba(245,158,11,0.45)] p-2 text-xs">
+                <span>Your saved date ({formatIstDate(String(row.deadline))}) is not the official one.</span>
+                <button className="shrink-0 font-bold text-[var(--accent-indigo)]" onClick={() => save.mutate({ deadline: officialDeadline })} type="button">Use official date</button>
+              </div>
+            )}
+            {form?.url && (
+              <a className="inline-block border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-bold text-[var(--accent-indigo)]" href={String(form.url)} target="_blank" rel="noreferrer">
+                Official application page
+              </a>
+            )}
+            <label className="block">
+              <span className="mono text-[10px] font-bold uppercase text-[var(--text-secondary)]">Notes {save.isPending ? "· saving" : ""}</span>
+              <textarea
+                className="mt-1 h-24 w-full border border-[var(--border)] bg-[var(--bg-secondary)] p-2 text-sm"
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Portal login, fee paid, what's left..."
+                value={notes}
+              />
+            </label>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ApplicationTrackerPage() {
-  const { data: applications = [], error, isError, isLoading, refetch } = useQuery({ queryKey: ["applications"], queryFn: () => apiGet<AnyRow[]>("/api/applications") });
-  const { data: universities = [] } = useQuery({ queryKey: ["universities"], queryFn: () => apiGet<University[]>("/api/universities") });
-  if (isLoading) return <div className="text-[var(--text-secondary)]">Loading application tracker...</div>;
-  if (isError) return <QueryErrorState title="Application Tracker could not load" error={error} onRetry={() => void refetch()} />;
-  const submitted = applications.filter((row) => applicationStatuses.indexOf(String(row.status)) >= applicationStatuses.indexOf("applied")).length;
+  const setPage = useUiStore((state) => state.setPage);
+  const queryClient = useQueryClient();
+  const [stage, setStage] = useState("all");
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [newUniversity, setNewUniversity] = useState("");
+  const applicationsQuery = useQuery({ queryKey: ["applications"], queryFn: () => apiGet<AnyRow[]>("/api/applications") });
+  const universitiesQuery = useQuery({ queryKey: ["universities"], queryFn: () => apiGet<University[]>("/api/universities") });
+  const documentsQuery = useQuery({ queryKey: ["application-forms"], queryFn: () => apiGet<OfficialSource[]>("/api/documents") });
+  const sopsQuery = useQuery({ queryKey: ["sops"], queryFn: () => apiGet<AnyRow[]>("/api/sops") });
+  const lorsQuery = useQuery({ queryKey: ["lors"], queryFn: () => apiGet<AnyRow[]>("/api/lors") });
+  const ieltsQuery = useQuery({ queryKey: ["ielts"], queryFn: () => apiGet<AnyRow[]>("/api/ielts") });
+  const add = useMutation({
+    mutationFn: (university: University) =>
+      apiPost("/api/applications", { universityId: university.id, program: university.programName, status: "researching", deadline: null, submittedDate: null, notes: "" }),
+    onSuccess: () => {
+      setNewUniversity("");
+      queryClient.invalidateQueries({ queryKey: ["applications"] });
+    },
+  });
+  const queries = [applicationsQuery, universitiesQuery, documentsQuery, sopsQuery, lorsQuery, ieltsQuery];
+  if (queries.some((query) => query.isLoading)) return <div className="text-[var(--text-secondary)]">Loading applications...</div>;
+  const failed = queries.find((query) => query.isError);
+  if (failed) return <QueryErrorState title="Applications could not load" error={failed.error} onRetry={() => queries.forEach((query) => void query.refetch())} />;
+
+  const applications = applicationsQuery.data ?? [];
+  const universities = universitiesQuery.data ?? [];
+  const documents = documentsQuery.data ?? [];
+  const bestIelts = Math.max(0, ...(ieltsQuery.data ?? []).map((row) => Number(row.overall) || 0));
+  const rows = applications.map((row) => {
+    const university = universityById(universities, row.universityId);
+    const form = admissionFormFor(university, documents);
+    const officialDeadline = form ? formMeta(form).deadlineDate : undefined;
+    return { row, university, form, sortDate: String(row.deadline ?? "") || officialDeadline || "9999" };
+  });
+  const isSubmitted = (row: AnyRow) => applicationStatuses.indexOf(String(row.status)) >= applicationStatuses.indexOf("applied");
+  const submitted = applications.filter(isSubmitted).length;
+  const nextOpen = rows
+    .filter(({ row, sortDate }) => !isSubmitted(row) && sortDate !== "9999" && (daysUntil(sortDate) ?? -1) >= 0)
+    .sort((a, b) => a.sortDate.localeCompare(b.sortDate))[0];
+  const visible = rows
+    .filter(({ row }) => stage === "all" || String(row.status) === stage)
+    .sort((a, b) => Number(isSubmitted(a.row)) - Number(isSubmitted(b.row)) || a.sortDate.localeCompare(b.sortDate));
+  const appliedIds = new Set(applications.map((row) => Number(row.universityId)));
+  const addable = universities.filter((uni) => !appliedIds.has(Number(uni.id))).sort((a, b) => universityFitScore(b) - universityFitScore(a) || a.name.localeCompare(b.name));
+  const withoutForm = rows.filter(({ form }) => !form).length;
+
   return (
     <div className="space-y-4">
-      <ModuleHero
-        eyebrow="Unlocked personal module"
-        title="Application Tracker"
-        body="This is the execution board. Each card should end with a verified deadline, SOP state, LOR state, funding rule, and final submit status."
-        metrics={[
-          { label: "Applications", value: String(applications.length) },
-          { label: "Submitted+", value: String(submitted) },
-          { label: "Progress", value: applications.length ? `${Math.round((submitted / applications.length) * 100)}%` : "0%" },
-        ]}
-      />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        {applicationStatuses.map((status) => {
-          const rows = applications.filter((row) => row.status === status);
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metric label="Applications" value={String(applications.length)} />
+        <Metric label="Submitted" value={`${submitted} / ${applications.length}`} />
+        <Metric label="Next deadline" value={nextOpen ? `${timelineDaysLabel(daysUntil(nextOpen.sortDate))}` : "None"} />
+        <Metric label="No official form saved" value={String(withoutForm)} />
+      </div>
+
+      <div className="flex flex-wrap gap-1">
+        {["all", ...applicationStatuses].map((option) => {
+          const count = option === "all" ? applications.length : applications.filter((row) => String(row.status) === option).length;
+          if (option !== "all" && count === 0 && stage !== option) return null;
           return (
-            <Panel className="p-4" key={status}>
-              <SectionTitle title={`${displayStatus(status)} (${rows.length})`} />
-              <div className="space-y-3">
-                {rows.length === 0 && <div className="border border-[var(--border)] bg-[var(--bg-primary)] p-3 text-sm text-[var(--text-secondary)]">No applications here.</div>}
-                {rows.map((row) => {
-                  const university = universityById(universities, row.universityId);
-                  const progress = progressFromStatus(row.status, applicationStatuses);
-                  return (
-                    <div className="border-2 border-[var(--border)] bg-[var(--bg-primary)] p-4" key={row.id}>
-                      <div className="heading text-lg font-semibold text-[var(--accent-indigo)]">{university?.name ?? `University #${String(row.universityId)}`}</div>
-                      <div className="mt-1 text-xs text-[var(--text-secondary)]">{String(row.program)}</div>
-                      <div className="mt-3 flex items-center justify-between gap-3 text-xs font-bold uppercase text-[var(--text-secondary)]">
-                        <span>Checklist progress</span>
-                        <span>{progress}%</span>
-                      </div>
-                      <div className="mt-2 h-1.5 bg-[var(--bg-tertiary)]"><div className="h-1.5 bg-[var(--accent-indigo)]" style={{ width: `${progress}%` }} /></div>
-                      <div className="mt-3 grid grid-cols-2 gap-2">
-                        <Metric label="Deadline" value={row.deadline ? formatIstDate(String(row.deadline)) : "Set"} />
-                        <Metric label="Submitted" value={row.submittedDate ? formatIstDate(String(row.submittedDate)) : "No"} />
-                      </div>
-                      <p className="mt-3 text-sm text-[var(--text-secondary)]">{String(row.notes ?? "")}</p>
-                      <StatusButtonRow row={row} statuses={applicationStatuses} endpoint="/api/applications" queryKey="applications" />
-                    </div>
-                  );
-                })}
-              </div>
-            </Panel>
+            <button
+              className={`border px-3 py-1.5 text-xs font-bold ${stage === option ? "border-[var(--accent-indigo)] bg-[var(--accent-indigo)] text-white" : "border-[var(--border)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]"}`}
+              key={option}
+              onClick={() => setStage(option)}
+              type="button"
+            >
+              {displayStatus(option)} {count}
+            </button>
           );
         })}
       </div>
+
+      <div className="divide-y divide-[var(--border)] border-2 border-[var(--border)] bg-[var(--bg-secondary)]">
+        {visible.map(({ row, university, form }) => (
+          <ApplicationRow
+            bestIelts={bestIelts}
+            form={form}
+            key={String(row.id)}
+            lors={lorsQuery.data ?? []}
+            onToggle={() => setOpenId(openId === row.id ? null : row.id ?? null)}
+            open={openId === row.id}
+            row={row}
+            sops={sopsQuery.data ?? []}
+            university={university}
+          />
+        ))}
+        {visible.length === 0 && (
+          <div className="flex items-center justify-between p-4 text-sm text-[var(--text-secondary)]">
+            {applications.length === 0 ? "No applications yet." : "Nothing at this stage."}
+            <button className="font-bold text-[var(--accent-indigo)]" onClick={() => (applications.length ? setStage("all") : setPage("universities"))} type="button">
+              {applications.length ? "Show all" : "Add first entry"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <Panel className="flex flex-wrap items-end gap-3 p-4">
+        <label className="min-w-64 flex-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Add an application</span>
+          <select className="mt-1 w-full border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2 text-sm" onChange={(event) => setNewUniversity(event.target.value)} value={newUniversity}>
+            <option value="">Choose a college…</option>
+            {addable.map((uni) => <option key={uni.id} value={String(uni.id)}>{uni.name} · {uni.programName}</option>)}
+          </select>
+        </label>
+        <button
+          className="border border-[var(--accent-indigo)] bg-[var(--accent-indigo)] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+          disabled={!newUniversity || add.isPending}
+          onClick={() => {
+            const university = universities.find((uni) => String(uni.id) === newUniversity);
+            if (university) add.mutate(university);
+          }}
+          type="button"
+        >
+          Add
+        </button>
+      </Panel>
     </div>
   );
 }

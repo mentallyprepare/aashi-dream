@@ -125,6 +125,7 @@ No gradients. No illustrations. No rounded-everything. Sharp, dense, data-rich. 
 - All CRUD API endpoints
 - Navigation: 8 main menu items (Today, Timeline, Forms, Colleges, Applications, Proof, Scholarships & Visa, Profile) plus a collapsed "More". AI pages only appear when `/api/health` reports `ai: true` (an `OPENAI_API_KEY` is set)
 - Today (`page === "today"`, the default): next 5 deadlines, tasks due this month, 4 progress numbers, September-vs-February decision status
+- Applications (`page === "applications"`): one line per application with a real "ready to submit" checklist (official form, course SOP, 2 referees, IELTS minimum, GRE if required, submitted), stage dropdown (moving to applied sets the submitted date), official form dates with a "Use official date" fix, notes autosave, and an add-application box
 - Tab hubs: Proof = Tests / Research / SOP / References; Scholarships & Visa; Applications = Applications / Shortlist board. Old sub-page keys (`ielts`, `lors`, `visas`, ...) still work and open the right tab (`hubOfPage` in App.tsx)
 - Forms (`page === "forms"`): one line per form, click to expand; defaults to open, opening-soon and P1 forms, with intake and region filters
 - Deadline Timeline (`page === "timeline"`): every dated form, scholarship, application, referee and task by month, filterable by September/February route
